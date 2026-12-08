@@ -1,0 +1,26 @@
+---
+layout: default
+title: Math & CS
+permalink: /math-cs/
+---
+
+<div class="talks-page">
+  <h2>Math &amp; CS</h2>
+  <p class="music-body">A growing collection of notes on mathematics and computer science. The idea is to understand things from first principles: start with the problem, derive the solution, and understand its trade-offs.</p>
+  <h3>Computer Science</h3>
+  <ul class="cs-topics">
+    {% assign topics = site.pages | where: "topic_subject", "cs" | sort: "title" %}
+    {% for topic in topics %}
+    <li><a href="{{ topic.url | relative_url }}">{{ topic.title }} <span class="cs-arrow">→</span></a></li>
+    {% endfor %}
+    <li><a href="/cs/">More CS interests <span class="cs-arrow">→</span></a></li>
+  </ul>
+  <h3>Mathematics</h3>
+  <ul class="cs-topics">
+    {% assign topics = site.pages | where: "topic_subject", "math" | sort: "title" %}
+    {% for topic in topics %}
+    <li><a href="{{ topic.url | relative_url }}">{{ topic.title }} <span class="cs-arrow">→</span></a></li>
+    {% endfor %}
+    <li><a href="/math/">Pure Math and Math for AI &amp; ML <span class="cs-arrow">→</span></a></li>
+  </ul>
+</div>
