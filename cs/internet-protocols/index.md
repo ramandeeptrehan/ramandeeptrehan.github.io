@@ -131,7 +131,5 @@ The interesting thing about TCP is that none of its mechanisms are arbitrary. Se
 - [RFC 5681 — TCP Congestion Control](https://www.rfc-editor.org/rfc/rfc5681)
 - [RFC 2018 — TCP Selective Acknowledgment Options](https://www.rfc-editor.org/rfc/rfc2018)
 
-[← Math & CS](/math-cs/)
-
 </article>
 </div>
