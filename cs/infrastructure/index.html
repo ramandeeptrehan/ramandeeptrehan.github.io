@@ -3,6 +3,14 @@ layout: default
 title: Infrastructure
 ---
 
-<div class="talks-page">
-  <p class="empty-state">Coming soon.</p>
+<div class="writings-archive">
+  <div class="archive-group">
+    <h3 class="archive-year">Infrastructure</h3>
+    <ul class="archive-posts">
+      {% assign topics = site.pages | where: "topic_category", "infrastructure" | sort: "title" %}
+      {% for topic in topics %}
+      <li><a href="{{ topic.url | relative_url }}">{{ topic.title }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
 </div>
