@@ -55,7 +55,7 @@ button:disabled{opacity:.4;cursor:default}
 <div class="row"><button id="againPlay" autofocus>Play again</button><button id="rewind">↶ Undo</button></div>
 </dialog>
 <main id="rules" hidden><small>How it works</small><h1>One move at a time</h1>
-<p>Use the arrow keys or swipe on the board. Swipe with two fingers anywhere in the play view, or click and drag on the board with one. Each swipe makes one move. Pause briefly between trackpad swipes. A small nudge means the tiles can’t move that way. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
+<p>Use the arrow keys or swipe on the board. Swipe with two fingers anywhere in the play view, or click and drag on the board with one. Each swipe makes one move. Use a fresh swipe for the next move. A small nudge means the tiles can’t move that way. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
 <label><input type="checkbox" id="reverseScroll"> Reverse trackpad direction</label>
 <div id="demo" class="line"></div><button id="step">Slide left</button><p id="why" aria-live="polite"></p>
 <h2>What changes after a move?</h2><p>A changed board gets one new tile in a random empty cell. It’s a 2 nine times out of ten, otherwise a 4. A move that changes nothing costs nothing and adds nothing.</p>
@@ -283,8 +283,48 @@ function createGesture(threshold) {
   }
   return {feed,reset}
 }
-const dragInput = createGesture(15), scrollInput = createGesture(10)
-let lastWheel = -Infinity
+const dragInput = createGesture(15)
+// Trackpad events include momentum. Treat a sustained stream as one move,
+// but recognize a new direction or a distinct push after the stream fades.
+function createScrollInput() {
+  let last, fired, dx, dy, horizontal, sign, peak, low
+  function reset() {
+    last = -Infinity
+    fired = null
+    dx = dy = peak = 0
+    low = Infinity
+  }
+  reset()
+  function feed(x,y,time) {
+    if (!x && !y) return
+    if (time-last >= 50) reset()
+    last = time
+    const strength = Math.max(Math.abs(x),Math.abs(y))
+    if (fired !== null) {
+      const along = (horizontal ? x : y)*sign
+      const across = Math.abs(horizontal ? y : x)
+      const turn = along < 0 || across > Math.abs(along)*1.8
+      const age = time-fired
+      const freshPush = age >= 130 && low <= peak*.3 &&
+        strength >= Math.max(6,low*2.5)
+      peak = Math.max(peak,strength)
+      low = Math.min(low,strength)
+      if (age < 65 || !(freshPush || (turn && strength >= 3))) return
+      dx = dy = 0
+      fired = null
+    }
+    dx += x
+    dy += y
+    if (Math.max(Math.abs(dx),Math.abs(dy)) < 10) return
+    horizontal = Math.abs(dx) > Math.abs(dy)
+    sign = Math.sign(horizontal ? dx : dy)
+    peak = low = strength
+    fired = time
+    move(horizontal ? (sign > 0 ? 'Right' : 'Left') : (sign > 0 ? 'Down' : 'Up'))
+  }
+  return {reset,feed}
+}
+const scrollInput = createScrollInput()
 let start
 board.onpointerdown = e => {
   if (!e.isPrimary || e.button !== 0) return
@@ -310,13 +350,10 @@ board.onlostpointercapture = board.onpointercancel = e => {
 window.addEventListener('wheel', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || ending.open || $('play').hidden) return
   if (e.cancelable) e.preventDefault()
-  // Momentum events extend the same burst, even after its move was consumed.
-  if (e.timeStamp - lastWheel > 110) scrollInput.reset()
-  lastWheel = e.timeStamp
   if (finished || start) return
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.clientWidth : 1
   const factor = reverseScroll.checked ? unit : -unit
-  scrollInput.feed(factor*e.deltaX, factor*e.deltaY)
+  scrollInput.feed(factor*e.deltaX, factor*e.deltaY, e.timeStamp)
 }, {passive:false})
 const sample=[2,0,2,4], challenge=[128,64,32,32]
 paint('demo',sample)
