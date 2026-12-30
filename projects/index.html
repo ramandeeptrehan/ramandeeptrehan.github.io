@@ -9,48 +9,63 @@ projects:
     language: JavaScript
     summary: An interactive map of computer science and math. Pick a topic, trace its prerequisites, and skip the skills you already know.
     subjects:
-      - {name: Computer Science, key: cs}
-      - {name: Mathematics, key: math}
+      - {name: Computer Science, key: cs, art: 1}
+      - {name: Mathematics, key: math, art: 0}
 ---
 
 <style>
-  .projects-index { font: 1rem/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-  .projects-index h2 { font: italic bold clamp(2rem, 5vw, 2.5rem)/1.2 Georgia, serif; color: #191919; }
-  .projects-index sup { font: normal 1rem/1 monospace; color: #777; vertical-align: super; }
-  .projects-intro { margin: 1rem 0 2rem; max-width: 67ch; color: #494949; }
-  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1.5rem; }
-  .project-entry { display: flex; flex-direction: column; border: 1px solid #aaa; border-radius: 6px; padding: 1.25rem; }
-  .project-entry h3 { font: 600 1.5rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -.03em; margin-bottom: .5rem; }
-  .project-entry a { color: #bc261c; text-decoration: none; }
-  .project-entry h3 a { color: #171717; }
-  .project-entry a:hover, .project-entry a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
-  .project-subjects { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .85rem 0 1.4rem; font-size: .87rem; }
-  .project-subjects a { color: #555; border-bottom: 1px dotted #999; }
-  .project-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-top: auto; color: #666; font-size: .92rem; }
-  .project-meta a + a { margin-left: .45rem; }
+  .projects-index { color:#252b28; font:1rem/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+  .projects-index h2 { font:normal 2.2rem/1.2 Georgia,serif; letter-spacing:-.04em }
+  .projects-intro { margin:.8rem 0 2rem; max-width:62ch; color:#545b56 }
+  .project-entry { display:grid; grid-template-columns:1.1fr 1fr; align-items:center; gap:2rem; padding:2rem 0; border-top:1px solid #e3e8e5 }
+  .project-entry a { color:#225741; text-decoration:none }
+  .project-entry a:hover,.project-entry a:focus-visible { text-decoration:underline; text-underline-offset:4px }
+  .project-entry h3 { display:flex; align-items:center; gap:.65rem; margin:0 0 .6rem; font:650 1.6rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing:-.045em }
+  .project-entry h3 a { color:#202622 }
+  .project-entry p { color:#4b514d; font-size:.96rem }
+  .project-actions { margin-top:1.2rem; display:flex; flex-wrap:wrap; align-items:center; gap:1.2rem; font-size:.9rem }
+  .project-actions a:first-child { background:#204e3e; color:white; border-radius:24px; padding:.55rem 1rem }
+  .project-actions a:first-child:hover { background:#163a2d; text-decoration:none }
+  .subject-preview { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:center; min-height:210px; padding:1.5rem .6rem; border-radius:16px; background:radial-gradient(#dadfd9 .8px,transparent 1px) center/16px 16px,#f8faf7 }
+  .subject-preview a { position:relative; display:grid; justify-items:center; gap:.7rem; text-align:center; font-size:.82rem; font-weight:600; color:#293730 }
+  .subject-preview img { width:96px; height:88px; transition:transform .25s }
+  .subject-preview a:is(:hover,:focus-visible) img { transform:translateY(-4px) scale(1.06) }
+  .subject-preview span { background:#f8faf7; padding:0 3px }
+  @media(max-width:690px){ .project-entry { grid-template-columns:1fr; gap:1.4rem } .subject-preview { min-height:170px } }
+  @media(prefers-reduced-motion:reduce){ .subject-preview img { transition:none; transform:none!important } }
 </style>
 
 <section class="projects-index" aria-labelledby="projects-heading">
-  <h2 id="projects-heading">Projects <sup>{{ page.projects | size }}</sup></h2>
+  <h2 id="projects-heading">Projects</h2>
   <p class="projects-intro">Products and tools I’ve built to solve problems I’ve encountered, simplify complexity, and bring ideas to life.</p>
-  <div class="projects-grid">
-    {% for project in page.projects %}
-    <article class="project-entry">
-      <h3><a href="{{ project.website }}">{{ project.name }}</a></h3>
+  {% for project in page.projects %}
+  <article class="project-entry">
+    <div>
+      <h3>
+        {% if project.name == 'studymap' %}
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32" fill="#245b48">
+          <path d="M16 28V14M16 23Q4 23 4 10M16 19Q28 19 28 6" stroke="#245b48" stroke-width="2.5" fill="none"/>
+          <circle cx="4" cy="9" r="4"/><circle cx="16" cy="6" r="4"/><circle cx="28" cy="5" r="4"/>
+        </svg>
+        {% endif %}
+        <a href="{{ project.website }}">{{ project.name }}</a>
+      </h3>
       <p>{{ project.summary }}</p>
-      {% if project.subjects %}
-      <div class="project-subjects">
-        {% for subject in project.subjects %}
-        <a href="{{ project.website }}#{{ subject.key }}">{{ subject.name }} ↗</a>
-        {% endfor %}
+      <div class="project-actions">
+        <a href="{{ project.website }}">Open {{ project.name }} ↗</a>
+        {% if project.github %}<a href="{{ project.github }}">GitHub ↗</a>{% endif %}
       </div>
-      {% endif %}
-      <div class="project-meta">
-        <span>{{ project.language }}</span>
-        <span>{% if project.github %}<a href="{{ project.github }}">[GitHub]</a>{% endif %}
-        <a href="{{ project.website }}">[website]</a></span>
-      </div>
-    </article>
-    {% endfor %}
-  </div>
+    </div>
+    {% if project.subjects %}
+    <div class="subject-preview">
+      {% for subject in project.subjects %}
+      <a href="{{ project.website }}#{{ subject.key }}">
+        <img src="{{ project.website }}art/{{ subject.art }}" alt="" width="96" height="88">
+        <span>{{ subject.name }} ↗</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
 </section>
