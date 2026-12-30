@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2048 · Raman Trehan</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:0 5vw 3rem;max-width:1100px;background:#faf9f4;color:#123d34;font:16px/1.6 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding:22px 0;border-bottom:1px solid #ced9d1}a{color:inherit;text-decoration:none}nav a{padding:6px 11px;border-radius:20px;font-weight:550;font-size:14px}nav a.active,button:hover{background:#d9e9dc}main{margin:clamp(20px,6vh,68px) auto;max-width:680px}main#play{max-width:910px;display:grid;grid-template-columns:1fr 1.22fr;align-items:center;gap:7%}[hidden]{display:none!important}h1,h2{font:normal 44px/1.1 Georgia;letter-spacing:-1.5px;margin:18px 0}h2{font-size:28px;margin-top:32px}#play h1{font:bold clamp(84px,10vw,132px)/.95 Georgia;letter-spacing:-.065em;margin:12px 0 24px}small{font:bold 11px monospace;letter-spacing:1.7px;text-transform:uppercase}p{color:#415e55}button{cursor:pointer;color:inherit;border:1px solid #becfc5;background:transparent;padding:11px 16px;border-radius:10px;font:bold 14px system-ui}button.primary{background:#164d40;color:white;border-color:transparent}.scores{display:flex;gap:38px;margin:25px 0}.scores b{display:block;font-size:27px;line-height:1.2}#board,.line{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:11px;background:#184b40;border-radius:20px;touch-action:none;user-select:none;container-type:inline-size}#board{box-shadow:0 16px 32px #123d3417}.cell{display:grid;place-items:center;aspect-ratio:1;border-radius:12px;background:#ffffff16;font:bold 9cqw system-ui;letter-spacing:-.05em}.line{max-width:330px;margin:16px 0}.new{animation:pop .18s ease-out}@keyframes pop{from{transform:scale(.55)}}#note{text-align:center;font-size:14px;margin:16px 0;min-height:24px}pre{overflow:auto;padding:18px;background:#123d34;color:#eff9dc;border-radius:14px;font:14px/1.6 monospace}summary{cursor:pointer;font-weight:650}details{margin:20px 0}footer{border-top:1px solid #ced9d1;padding-top:16px;font-size:14px}footer a{text-decoration:underline}
+@media(max-width:740px){header{flex-direction:column;align-items:start;padding:12px 0}nav{width:100%;gap:0}nav a{padding:6px;font-size:13px}main#play{display:block;max-width:440px}#play h1{font-size:66px;margin:0}#play p{margin:8px 0;font-size:14px}.scores{margin:10px 0;gap:20px;float:right}.actions{padding-top:7px}#board{clear:both}.scores b{font-size:20px}.actions{margin:10px 0}button{padding:10px}#board{margin-top:12px;gap:6px;padding:8px}}
+@media(max-width:420px){.scores{float:none}.actions{padding:0}}button:disabled{opacity:.5;cursor:default}</style>
+<header><a href="https://ramantrehan.com/projects/">← Projects</a><nav><a href="#play">Play</a><a href="#rules">How it works</a><a href="#strategy">Strategy</a><a href="#build">Engineering</a></nav></header>
+<main id="play"><div><small>Number puzzle &nbsp; / &nbsp; 01</small><h1>2048</h1>
+<p>Slide the board. Join equal tiles. Build a single <strong>2048</strong> tile to win.</p>
+<div class="scores"><div><small>Score</small><b id="score">0</b></div><div><small>Best</small><b id="best">0</b></div></div>
+<div class="actions"><button class="primary" id="reset">New game</button> <button id="undo">↶ Undo</button></div></div>
+<div><div id="board" role="img"></div><div id="note" role="status"></div></div></main>
+<main id="rules" hidden><small>How it works</small><h1>One move at a time</h1>
+<p>Use the arrow keys or swipe. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
+<div id="demo" class="line"></div><button id="step">Slide left</button><p id="why" aria-live="polite"></p>
+<h2>What changes after a move?</h2><p>A changed board gets one new tile in a random empty cell. It’s a 2 nine times out of ten, otherwise a 4. A move that changes nothing costs nothing and adds nothing.</p>
+<p>Each merge earns its new value. Each additional merge that turn earns 3 extra points. Four 2s make two 4s and earn 4 + 4 + 3 = 11 points.</p>
+<p>You win at 2048. A full board is still playable if equal tiles touch horizontally or vertically.</p></main>
+<main id="strategy" hidden><small>Strategy</small><h1>Give your biggest tile a home</h1>
+<p>Pick a corner, say bottom left. Favor left and down to keep the largest tile there. Build a descending row beside it so each new pair feeds the next one.</p>
+<h2>Which way would you move?</h2><p>Imagine this is your bottom row. Compare the two moves before a new tile appears.</p>
+<div id="example" class="line"></div><button id="left">← Left</button> <button id="right">Right →</button> <button id="again">Reset</button><p id="advice" role="status"></p>
+<h2>Count the empty cells</h2><p>A slide without a merge uses one empty cell when the new tile arrives. One merge breaks even. Two merges give you one more free cell. When space is tight, look for a move that joins two pairs.</p>
+<h2>Know when to break the pattern</h2><p>If your bottom row is full and has no equal neighbors, sliding right leaves that row intact. Use that chance to rearrange the rows above it. Check the row again before repeating the move.</p></main>
+<main id="build" hidden><small>Low-level design · JavaScript</small><h1>How would you build 2048?</h1>
+<h2>1. Start with one row</h2><p>Represent empty cells with zero. For [2, 0, 2, 4], remove gaps to get [2, 2, 4]. Read from the moving edge and consume both inputs of a matching pair. Write results into a fresh array so a new tile can’t merge twice.</p>
+<pre id="source"></pre>
+<p>Try <code>merge([2, 0, 2, 4])</code> in the browser console. Expect [4, 4, 0, 0] and one merge worth 4. A result of 8 would mean you reused the new 4.</p>
+<h2>2. Turn four directions into one</h2><p>Store 16 values in row order. Cell (r, c) lives at 4r + c. Left reads a row forward, right reads it backward. Up reads a column from the top, down starts at the bottom. Write through the same indices to restore the orientation.</p>
+<details><summary>See the board transformation</summary><pre id="movement"></pre></details>
+<h2>3. Separate rules from randomness</h2><p>The board returns a proposed grid and the values it merged. The game checks for change before saving undo state, scoring and spawning. A separate generator chooses an empty cell. This lets you test movement without guessing where a new tile will land.</p>
+<details><summary>See the turn controller</summary><pre id="turn"></pre></details>
+<h2>4. Test the boundaries</h2><p>Run these checks in the console. The first catches double merges. The second checks scoring across pairs. The third checks a blocked board.</p>
+<pre>console.assert(merge([2,2,4,0]).row.join() === '4,4,0,0')
+console.assert(points([4,4]) === 11)
+console.assert(stuck([2,4,2,4, 4,2,4,2,
+                      2,4,2,4, 4,2,4,2]))</pre>
+<p>On an N × N board a turn scans N lines of N cells. Time and space are both O(N²) because we copy the grid. Keeping one previous grid bounds undo memory even on a long run.</p></main>
+<footer class="row"><span>Raman Trehan</span><a id="next" href="#rules">How it works →</a></footer>
+<script>
+const $ = id => document.getElementById(id)
+const directions = ['Left','Right','Up','Down']
+function merge(line) {
+  const tiles = line.filter(Boolean)
+  const row = [], merges = []
+  for (let i = 0; i < tiles.length; i++) {
+    let value = tiles[i]
+    if (value === tiles[i+1]) {
+      value *= 2
+      merges.push(value)
+      i++
+    }
+    row.push(value)
+  }
+  while (row.length < line.length) row.push(0)
+  return {row, merges}
+}
+function slide(grid, direction) {
+  const cells = grid.slice(), merges = []
+  for (let i = 0; i < 4; i++) {
+    const vertical = ['Up','Down'].includes(direction)
+    const ids = [0,1,2,3].map(j =>
+      vertical ? j*4+i : i*4+j)
+    if (['Right','Down'].includes(direction)) ids.reverse()
+    const result = merge(ids.map(j => grid[j]))
+    ids.forEach((j,k) => cells[j] = result.row[k])
+    merges.push(...result.merges)
+  }
+  return {cells, merges, changed: cells.some((v,i) => v !== grid[i])}
+}
+function points(merges) {
+  return merges.reduce((a,b) => a+b,0) + 3*Math.max(0,merges.length-1)
+}
+function stuck(grid) {
+  return directions.every(d => !slide(grid,d).changed)
+}
+function spawn(grid) {
+  const free = grid.map((v,i) => v ? -1 : i).filter(i => i >= 0)
+  const i = free[Math.floor(Math.random()*free.length)]
+  grid[i] = Math.random() < .9 ? 2 : 4
+  return i
+}
+let grid, score, previous, best = 0, finished
+try { best = Number(localStorage.best2048) || 0 } catch {}
+function move(direction) {
+  if (finished) return
+  const result = slide(grid,direction)
+  if (!result.changed) return
+  previous = {grid,score}
+  grid = result.cells
+  const gain = points(result.merges)
+  score += gain
+  render(spawn(grid), gain)
+}
+const colors = ['#e3f1ce','#b7e4bc','#83d9b6','#4fc2ae','#ffdc88','#ffb57a','#ef8656','#b34537','#94374b','#703565','#512550']
+function paint(id,values,fresh) {
+  $(id).replaceChildren(...values.map((v,i) => {
+    const el = document.createElement('div')
+    el.className = 'cell' + (fresh === i ? ' new' : '')
+    if (v) {
+      el.textContent = v
+      el.style.background = colors[Math.log2(v)-1]
+      if (v >= 256) el.style.color = 'white'
+      if (v >= 1024) el.style.fontSize = '7cqw'
+    }
+    return el
+  }))
+}
+function render(fresh,gain) {
+  paint('board',grid,fresh)
+  $('board').ariaLabel = grid.map(n=>n||'empty').join(', ')
+  $('score').textContent = score
+  $('best').textContent = best = Math.max(best,score)
+  try { localStorage.best2048 = best } catch {}
+  $('undo').disabled = !previous
+  finished = grid.includes(2048) || stuck(grid)
+  $('note').textContent = finished ? (grid.includes(2048) ? 'You reached 2048!' : 'No moves left. Undo or start again.') :
+    (gain ? '+'+gain+' points · ' : '') + 'Use arrow keys or swipe to move'
+}
+function reset() {
+  previous = null
+  grid = Array(16).fill(0)
+  score = 0
+  spawn(grid)
+  render(spawn(grid))
+}
+$('reset').onclick = () => { if (!previous && !score || confirm('Start a new game?')) reset() }
+$('undo').onclick = () => {
+  if (!previous) return
+  grid = previous.grid
+  score = previous.score
+  previous = null
+  render()
+}
+onkeydown = e => {
+  if ($('play').hidden || e.metaKey || e.altKey || e.ctrlKey) return
+  if (directions.some(d=>'Arrow'+d===e.key)) {
+    e.preventDefault()
+    move(e.key.slice(5))
+  }
+}
+let start
+$('board').onpointerdown = e => {
+  $('board').setPointerCapture(e.pointerId)
+  start = e
+}
+$('board').onpointerup = e => {
+  if (!start) return
+  const x=e.clientX-start.clientX, y=e.clientY-start.clientY
+  start=null
+  if (Math.max(Math.abs(x),Math.abs(y))>20)
+    move(Math.abs(x)>Math.abs(y) ? x>0?'Right':'Left' : y>0?'Down':'Up')
+}
+const sample=[2,0,2,4], challenge=[128,64,32,32]
+paint('demo',sample)
+let phase=0
+$('step').onclick=()=>{
+  phase=(phase+1)%3
+  paint('demo',[sample,merge(sample).row,[8,0,0,0]][phase])
+  $('why').textContent=['','+4. The new 4 must wait until the next move. We’ve paused random tiles for this example.','+8. Now the two 4s can merge.'][phase]
+  $('step').textContent=['Slide left','Slide left again','Replay'][phase]
+}
+paint('example',challenge)
+for(const id of ['left','right','again']) $(id).onclick=()=>{
+  const row=id==='left'?merge(challenge).row:id==='right'?merge(challenge.slice().reverse()).row.reverse():challenge
+  paint('example',row)
+  $('advice').textContent={left:'The 128 stays anchored. Another left move can join the two 64s.',right:'Same 64 points, but the 128 moved. A new 2 could now take its corner.',again:''}[id]
+}
+$('source').textContent=merge.toString()
+$('movement').textContent=slide.toString()
+$('turn').textContent=[move,points,spawn].join('\n\n')
+function route(){
+  const links=[...document.querySelectorAll('nav a')]
+  const i=Math.max(0,links.findIndex(a=>a.hash===location.hash))
+  links.forEach((a,j)=>{
+    $(a.hash.slice(1)).hidden=i!==j
+    a.classList.toggle('active',i===j)
+  })
+  const next=links[(i+1)%links.length]
+  $('next').href=next.hash
+  $('next').textContent=next.textContent+' →'
+  scrollTo(0,0)
+}
+onhashchange=route
+route()
+reset()
+</script></html>
