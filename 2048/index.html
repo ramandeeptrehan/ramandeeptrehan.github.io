@@ -7,6 +7,7 @@
 #board .cell{aspect-ratio:auto;min-width:0;min-height:0;pointer-events:none}
 .line{max-width:330px;margin:16px 0}pre{overflow:auto;padding:18px;background:#123d34;color:#eff9dc;border-radius:14px;font:14px/1.6 monospace}summary{cursor:pointer;font-weight:650}details{margin:20px 0}footer{border-top:1px solid #ced9d1;padding-top:16px;font-size:14px}footer a{text-decoration:underline}
 @media(max-width:740px){header{flex-direction:column;align-items:start;padding:12px 0}nav{width:100%;gap:0}nav a{padding:6px;font-size:13px}}
+html:has(body.playing){overscroll-behavior:none}
 body.playing{padding:0;overscroll-behavior:none}
 .playing header,.playing footer{display:none}
 #play{margin:auto;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;width:min(92vw,520px,calc(100svh - 174px));padding:8px 0;gap:12px}
@@ -45,7 +46,7 @@ button:disabled{opacity:.4;cursor:default}
 <main id="play">
 <div class="scores"><h1>2048</h1><div><small>Score</small><b id="score">0</b></div><div><small>Best</small><b id="best">0</b></div></div>
 <div id="board" role="img"></div>
-<div id="note" role="status">Use arrow keys or swipe to move</div>
+<div id="note" role="status">Arrow keys · Swipe · Click and drag</div>
 <div class="row"><a href="https://ramantrehan.com/projects/" aria-label="Back to Projects">← Exit</a><button id="undo">↶ Undo</button><button id="reset">New game</button><a href="#rules">Guide ↗</a></div>
 </main>
 <dialog id="ending" aria-labelledby="outcome" aria-describedby="finalScore">
@@ -54,7 +55,8 @@ button:disabled{opacity:.4;cursor:default}
 <div class="row"><button id="againPlay" autofocus>Play again</button><button id="rewind">↶ Undo</button></div>
 </dialog>
 <main id="rules" hidden><small>How it works</small><h1>One move at a time</h1>
-<p>Use the arrow keys or swipe. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
+<p>Use the arrow keys or swipe on the board. On a trackpad, point at the board and swipe with two fingers, or click and drag with one. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
+<label><input type="checkbox" id="reverseScroll"> Reverse trackpad direction</label>
 <div id="demo" class="line"></div><button id="step">Slide left</button><p id="why" aria-live="polite"></p>
 <h2>What changes after a move?</h2><p>A changed board gets one new tile in a random empty cell. It’s a 2 nine times out of ten, otherwise a 4. A move that changes nothing costs nothing and adds nothing.</p>
 <p>Each merge earns its new value. Each additional merge that turn earns 3 extra points. Four 2s make two 4s and earn 4 + 4 + 3 = 11 points.</p>
@@ -225,7 +227,7 @@ function render(fresh,gain,paths) {
   finished = grid.includes(2048) || stuck(grid)
   if (finished) endingTimer = setTimeout(showEnding, 230)
   $('note').textContent = finished ? (grid.includes(2048) ? 'You reached 2048!' : 'No moves left. Undo or start again.') :
-    (gain ? '+'+gain+' points' : previous || score ? '' : 'Use arrow keys or swipe to move')
+    (gain ? '+'+gain+' points' : previous || score ? '' : 'Arrow keys · Swipe · Click and drag')
 }
 function reset() {
   previous = null
@@ -262,6 +264,9 @@ function swipe(e) {
   const x=e.clientX-start.clientX, y=e.clientY-start.clientY
   if (Math.max(Math.abs(x),Math.abs(y))<16) return
   start=null
+  moveVector(x,y)
+}
+function moveVector(x,y) {
   move(Math.abs(x)>Math.abs(y) ? x>0?'Right':'Left' : y>0?'Down':'Up')
 }
 board.onpointermove = swipe
@@ -269,6 +274,39 @@ board.onpointerup = swipe
 board.onlostpointercapture = board.onpointercancel = e => {
   if (start?.pointerId === e.pointerId) start=null
 }
+// Trackpads send a burst of wheel events, including a decaying momentum tail.
+const reverseScroll = $('reverseScroll')
+try { reverseScroll.checked = localStorage.reverse2048 === 'yes' } catch {}
+reverseScroll.onchange = () => {
+  try { localStorage.reverse2048 = reverseScroll.checked ? 'yes' : 'no' } catch {}
+}
+let lastWheel = -Infinity, wheelX = 0, wheelY = 0, locked = false
+let axis = '', sign = 0
+board.addEventListener('wheel', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || ending.open || $('play').hidden) return
+  if (e.cancelable) e.preventDefault()
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.clientWidth : 1
+  const dx = e.deltaX * unit, dy = e.deltaY * unit
+  const gap = e.timeStamp - lastWheel
+  lastWheel = e.timeStamp
+  const nextAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+  const amount = nextAxis === 'x' ? dx : dy
+  // A strong change of direction can start a new gesture before inertia ends.
+  if (gap > 115 || (locked && Math.abs(amount) >= 12 &&
+      (nextAxis !== axis ? Math.abs(amount) > 2*Math.min(Math.abs(dx),Math.abs(dy)) : Math.sign(amount) !== sign))) {
+    locked = false
+    wheelX = wheelY = 0
+  }
+  if (locked || finished || start) return
+  wheelX += dx
+  wheelY += dy
+  if (Math.max(Math.abs(wheelX),Math.abs(wheelY)) < 18) return
+  locked = true
+  axis = Math.abs(wheelX) > Math.abs(wheelY) ? 'x' : 'y'
+  sign = Math.sign(axis === 'x' ? wheelX : wheelY)
+  const factor = reverseScroll.checked ? 1 : -1
+  moveVector(factor*wheelX, factor*wheelY)
+}, {passive:false})
 const sample=[2,0,2,4], challenge=[128,64,32,32]
 paint('demo',sample)
 let phase=0
