@@ -55,7 +55,7 @@ button:disabled{opacity:.4;cursor:default}
 <div class="row"><button id="againPlay" autofocus>Play again</button><button id="rewind">↶ Undo</button></div>
 </dialog>
 <main id="rules" hidden><small>How it works</small><h1>One move at a time</h1>
-<p>Use the arrow keys or swipe on the board. On a trackpad, point at the board and swipe with two fingers, or click and drag with one. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
+<p>Use the arrow keys or swipe on the board. Swipe with two fingers anywhere in the play view, or click and drag on the board with one. Keep sliding to repeat a move or turn without lifting. A small nudge means the tiles can’t move that way. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
 <label><input type="checkbox" id="reverseScroll"> Reverse trackpad direction</label>
 <div id="demo" class="line"></div><button id="step">Slide left</button><p id="why" aria-live="polite"></p>
 <h2>What changes after a move?</h2><p>A changed board gets one new tile in a random empty cell. It’s a 2 nine times out of ten, otherwise a 4. A move that changes nothing costs nothing and adds nothing.</p>
@@ -139,7 +139,13 @@ try { best = Number(localStorage.best2048) || 0 } catch {}
 function move(direction) {
   if (finished) return
   const result = slide(grid,direction)
-  if (!result.changed) return
+  if (!result.changed) {
+    if (board.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const offset = {Up:'0,-4px',Down:'0,4px',Left:'-4px,0',Right:'4px,0'}[direction]
+      board.animate([{transform:'none'},{transform:'translate('+offset+')'},{transform:'none'}],130)
+    }
+    return
+  }
   previous = {grid,score}
   grid = result.cells
   const gain = points(result.merges)
@@ -253,59 +259,93 @@ onkeydown = e => {
     move(e.key.slice(5))
   }
 }
-let start
-board.onpointerdown = e => {
-  if (!e.isPrimary || e.button !== 0) return
-  board.setPointerCapture(e.pointerId)
-  start = e
-}
-function swipe(e) {
-  if (!start || e.pointerId !== start.pointerId) return
-  const x=e.clientX-start.clientX, y=e.clientY-start.clientY
-  if (Math.max(Math.abs(x),Math.abs(y))<16) return
-  start=null
-  moveVector(x,y)
-}
-function moveVector(x,y) {
-  move(Math.abs(x)>Math.abs(y) ? x>0?'Right':'Left' : y>0?'Down':'Up')
-}
-board.onpointermove = swipe
-board.onpointerup = swipe
-board.onlostpointercapture = board.onpointercancel = e => {
-  if (start?.pointerId === e.pointerId) start=null
-}
-// Trackpads send a burst of wheel events, including a decaying momentum tail.
+// Track distance in the current direction, independent of finger lift.
 const reverseScroll = $('reverseScroll')
 try { reverseScroll.checked = localStorage.reverse2048 === 'yes' } catch {}
 reverseScroll.onchange = () => {
   try { localStorage.reverse2048 = reverseScroll.checked ? 'yes' : 'no' } catch {}
 }
-let lastWheel = -Infinity, wheelX = 0, wheelY = 0, locked = false
-let axis = '', sign = 0
-board.addEventListener('wheel', e => {
+function createGesture() {
+  let direction, distance, last, movedAt, peak, previous, falling, repeating, steady
+  function reset() {
+    direction = null
+    distance = peak = previous = falling = steady = 0
+    last = movedAt = -Infinity
+    repeating = false
+  }
+  reset()
+  function feed(x,y,time,wheel) {
+    const gap = time-last
+    if (gap > 80) reset()
+    const horizontal = Math.abs(x) > Math.abs(y)
+    const delta = horizontal ? x : y
+    const speed = Math.abs(delta)
+    if (!speed) return
+    const next = horizontal ? (x>0?'Right':'Left') : (y>0?'Down':'Up')
+    if (next !== direction) {
+      // Ignore tiny sideways jitter while a swipe is in progress.
+      if (direction && speed < 2) return
+      reset()
+      direction = next
+    }
+    last = time
+    if (wheel && repeating) {
+      // A decaying wheel stream is usually inertia. A fresh increase in
+      // speed after that tail can be another swipe with no silent gap.
+      if (time-movedAt >= 65 && previous <= peak*.55 &&
+          speed >= Math.max(4,previous*1.55)) {
+        repeating = false
+        distance = peak = falling = 0
+      } else {
+        steady = speed >= 3 && speed >= previous && speed <= previous+2 ? steady+1 : 0
+        if (steady >= 4) peak = speed
+        falling = speed < previous ? falling+1 : 0
+        if (falling >= 3 || speed < peak*.6) distance = 0
+      }
+    }
+    previous = speed
+    peak = Math.max(peak,speed)
+    distance += speed
+    const threshold = repeating ? (wheel ? 86 : 58) : (wheel ? 10 : 15)
+    if (distance < threshold) return
+    if (repeating && wheel && (time-movedAt < 145 || falling >= 2 || speed < peak*.6)) return
+    move(direction)
+    distance = 0
+    movedAt = time
+    repeating = true
+  }
+  return {feed,reset}
+}
+const dragInput = createGesture(), scrollInput = createGesture()
+let start
+board.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0) return
+  board.setPointerCapture(e.pointerId)
+  dragInput.reset()
+  start = e
+}
+function swipe(e) {
+  if (!start || e.pointerId !== start.pointerId) return
+  const x=e.clientX-start.clientX, y=e.clientY-start.clientY
+  start=e
+  dragInput.feed(x,y,e.timeStamp,false)
+}
+board.onpointermove = swipe
+board.onpointerup = e => {
+  swipe(e)
+  if (start?.pointerId === e.pointerId) start=null
+}
+board.onlostpointercapture = board.onpointercancel = e => {
+  if (start?.pointerId === e.pointerId) start=null
+}
+// Capture only during play. Leave guide scrolling and pinch-to-zoom alone.
+window.addEventListener('wheel', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || ending.open || $('play').hidden) return
   if (e.cancelable) e.preventDefault()
+  if (finished || start) return
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? board.clientWidth : 1
-  const dx = e.deltaX * unit, dy = e.deltaY * unit
-  const gap = e.timeStamp - lastWheel
-  lastWheel = e.timeStamp
-  const nextAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
-  const amount = nextAxis === 'x' ? dx : dy
-  // A strong change of direction can start a new gesture before inertia ends.
-  if (gap > 115 || (locked && Math.abs(amount) >= 12 &&
-      (nextAxis !== axis ? Math.abs(amount) > 2*Math.min(Math.abs(dx),Math.abs(dy)) : Math.sign(amount) !== sign))) {
-    locked = false
-    wheelX = wheelY = 0
-  }
-  if (locked || finished || start) return
-  wheelX += dx
-  wheelY += dy
-  if (Math.max(Math.abs(wheelX),Math.abs(wheelY)) < 18) return
-  locked = true
-  axis = Math.abs(wheelX) > Math.abs(wheelY) ? 'x' : 'y'
-  sign = Math.sign(axis === 'x' ? wheelX : wheelY)
-  const factor = reverseScroll.checked ? 1 : -1
-  moveVector(factor*wheelX, factor*wheelY)
+  const factor = reverseScroll.checked ? unit : -unit
+  scrollInput.feed(factor*e.deltaX, factor*e.deltaY, e.timeStamp, true)
 }, {passive:false})
 const sample=[2,0,2,4], challenge=[128,64,32,32]
 paint('demo',sample)
@@ -326,6 +366,7 @@ $('source').textContent=merge.toString()
 $('movement').textContent=slide.toString()
 $('turn').textContent=[move,points,spawn].join('\n\n')
 function route(){
+  scrollInput.reset()
   const links=[...document.querySelectorAll('nav a')]
   const i=Math.max(0,links.findIndex(a=>a.hash===location.hash))
   links.forEach((a,j)=>{
