@@ -287,40 +287,61 @@ const dragInput = createGesture(15)
 // Trackpad events include momentum. Treat a sustained stream as one move,
 // but recognize a new direction or a distinct push after the stream fades.
 function createScrollInput() {
-  let last, fired, dx, dy, horizontal, sign, peak, low
+  const threshold = 8
+  let last, fired, dx, dy, horizontal, sign, peak, low, push
   function reset() {
     last = -Infinity
     fired = null
-    dx = dy = peak = 0
+    dx = dy = push = peak = 0
     low = Infinity
+  }
+  function commit(x,y,time) {
+    horizontal = Math.abs(x) > Math.abs(y)
+    sign = Math.sign(horizontal ? x : y)
+    peak = low = Math.max(Math.abs(x),Math.abs(y))
+    dx = dy = push = 0
+    fired = time
+    move(horizontal ? (sign > 0 ? 'Right' : 'Left') : (sign > 0 ? 'Down' : 'Up'))
   }
   reset()
   function feed(x,y,time) {
     if (!x && !y) return
     if (time-last >= 50) reset()
     last = time
-    const strength = Math.max(Math.abs(x),Math.abs(y))
-    if (fired !== null) {
-      const along = (horizontal ? x : y)*sign
-      const across = Math.abs(horizontal ? y : x)
-      const turn = along < 0 || across > Math.abs(along)*1.8
-      const age = time-fired
-      const freshPush = age >= 130 && low <= peak*.3 &&
-        strength >= Math.max(6,low*2.5)
-      peak = Math.max(peak,strength)
-      low = Math.min(low,strength)
-      if (age < 65 || !(freshPush || (turn && strength >= 3))) return
-      dx = dy = 0
-      fired = null
+    if (fired === null) {
+      dx += x
+      dy += y
+      if (Math.max(Math.abs(dx),Math.abs(dy)) >= threshold) commit(dx,dy,time)
+      return
     }
-    dx += x
-    dy += y
-    if (Math.max(Math.abs(dx),Math.abs(dy)) < 10) return
-    horizontal = Math.abs(dx) > Math.abs(dy)
-    sign = Math.sign(horizontal ? dx : dy)
-    peak = low = strength
-    fired = time
-    move(horizontal ? (sign > 0 ? 'Right' : 'Left') : (sign > 0 ? 'Down' : 'Up'))
+
+    // Measure a new stroke relative to the last committed direction.
+    // Small consecutive deltas count. Motion along the old axis cancels drift.
+    const along = (horizontal ? x : y)*sign
+    const across = horizontal ? y : x
+    const age = time-fired
+    peak = Math.max(peak,along)
+    if (along > 0) low = Math.min(low,along)
+    if (age < 45) return
+    dx = Math.min(0,dx+along)
+    if (Math.abs(across) > Math.abs(along)) {
+      dy = (dy*across < 0 ? 0 : dy) + across
+    } else {
+      dy = 0
+    }
+    if (age >= 65 && Math.max(-dx,Math.abs(dy)) >= threshold) {
+      if (horizontal) commit(dx*sign,dy,time)
+      else commit(dy,dx*sign,time)
+      return
+    }
+
+    // Count renewed movement above the tail, never the tail itself.
+    if (age >= 130 && low <= peak*.35 && along >= low+2 && along > 2*Math.abs(across)) {
+      push += along-low
+      if (push >= threshold) commit(x,y,time)
+    } else {
+      push = 0
+    }
   }
   return {reset,feed}
 }
