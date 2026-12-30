@@ -104,7 +104,7 @@ button:disabled{opacity:.4;cursor:default}
 <h2>Count the empty cells</h2><p>A slide without a merge uses one empty cell when the new tile arrives. One merge breaks even. Two merges give you one more free cell. When space is tight, look for a move that joins two pairs.</p>
 <h2>Know when to break the pattern</h2><p>If your bottom row is full and has no equal neighbors, sliding right leaves that row intact. Use that chance to rearrange the rows above it. Check the row again before repeating the move.</p></main>
 <main id="build" hidden>
-<small>Low-level design &nbsp; / &nbsp; 2048</small>
+<small>Inside 2048 &nbsp; / &nbsp; Python 3.10+</small>
 <h1>What happens when you press Left?</h1>
 <p class="lead">Start with two 2s and a 4. If the 2s merge into a 4, can the two 4s immediately become an 8?</p>
 <div class="line" id="questionRow" role="img" aria-label="2, empty, 2, 4"></div>
@@ -116,12 +116,13 @@ button:disabled{opacity:.4;cursor:default}
 <a href="#build/tests">07 &nbsp; Run the tests</a><a href="#build/cost">08 &nbsp; Analyze the cost</a>
 <a href="#build/design">09 &nbsp; Extend the design</a>
 </div>
-<p class="aside">The object model below describes a backend you can build in any language. Expand the code examples to see the JavaScript functions running this game. The experiments use separate boards, so you can return to your game at any time.</p>
-
+<p class="aside">All code examples use Python 3.10+ and the standard library. The interactive boards run in your browser, independently of your game. Follow the chapters in order or download the working example with its tests.</p>
+<button id="downloadExample" class="primary">Download 2048_lesson.py ↓</button>
+<p class="aside">From the download folder, run <code>python3 2048_lesson.py</code>. You should see “All assertions passed.”</p>
 <section id="lesson-rules">
 <small>01 &nbsp; / &nbsp; Requirements</small>
 <h2>What counts as a turn?</h2>
-<p>Imagine an interviewer asks you to build 2048. Before drawing classes, ask what a player should see after a single move. In particular, does every key press add a tile? Try these three rows moving left. A zero means an empty cell. We’ll pause random tile generation until the end of the move.</p>
+<p>Push all the tiles to the left edge. Now press Left again. Should a new tile appear even if nothing moved? Try these three rows moving left. A zero means an empty cell. We’ll pause random tile generation until the end of the move.</p>
 <table><thead><tr><th>Before</th><th>After sliding</th><th>Points</th><th>Spawn?</th></tr></thead><tbody>
 <tr><td>2 4 0 0</td><td>2 4 0 0</td><td>0</td><td>No</td></tr>
 <tr><td>0 2 4 0</td><td>2 4 0 0</td><td>0</td><td>Yes</td></tr>
@@ -147,19 +148,40 @@ button:disabled{opacity:.4;cursor:default}
 <dt>MoveResult <span>What changed?</span></dt><dd>Carries the changed flag, base points and merge count from Board to Game. Treat it as a value describing a completed operation. It has no reason to change afterward.</dd>
 </dl>
 <p>In an object-oriented implementation, expose <code>Game.move(direction)</code> to the caller. Keep line extraction and merging internal to Board. Use a Direction enum for the four legal inputs and a GameStatus enum for <code>IN_PROGRESS</code>, <code>WON</code> and <code>LOST</code>. A single status prevents impossible combinations like winning and losing simultaneously.</p>
-<h3>Do we need Tile and Player classes?</h3>
+<details><summary>Python · Define the directions, states and move result</summary><pre class="python">import random
+from dataclasses import dataclass
+from enum import Enum, auto
+
+
+class Direction(Enum):
+    LEFT = auto()
+    RIGHT = auto()
+    UP = auto()
+    DOWN = auto()
+
+
+class GameStatus(Enum):
+    IN_PROGRESS = auto()
+    WON = auto()
+    LOST = auto()
+
+
+@dataclass(frozen=True)
+class MoveResult:
+    changed: bool
+    points: int
+    merge_count: int</pre></details><p>Each enum value has a distinct identity. The frozen data class gives us a small return value whose fields cannot be reassigned after construction.</p><h3>Do we need Tile and Player classes?</h3>
 <p>For now, a tile is an integer. Its position is already encoded by the cell containing it. Giving it separate row and column fields would create two records to update on every move. A frozen tile with a thaw timer might justify its own object later.</p>
 <p>One local player needs a score. Game can own that. Introduce Player when identity matters, for example when one person’s results span several games.</p>
 <details><summary>Why does changing one row sometimes change all four?</summary>
-<p>In a nested grid, filling an outer array with the same inner array gives every row the same reference. Try writing to the top left cell. If the entire first column changes, you’ve found the bug.</p>
-<pre>const shared = Array(4).fill(Array(4).fill(0))
+<p>Multiplying a list repeats its references. If you multiply a list containing one mutable row, every row points to that same object.</p>
+<pre>shared = [[0] * 4] * 4
 shared[0][0] = 2
-// shared[3][0] is also 2
+assert shared[3][0] == 2  # Surprise!
 
-const rows = Array.from({length: 4},
-  () =&gt; Array(4).fill(0))
+rows = [[0] * 4 for _ in range(4)]
 rows[0][0] = 2
-// rows[3][0] is still 0</pre>
+assert rows[3][0] == 0</pre>
 <p>The browser game uses a flat list of 16 numbers instead. It has the same logical rows and columns. We’ll derive the indexing in chapter 4.</p></details>
 </section>
 
@@ -179,8 +201,28 @@ rows[0][0] = 2
 <h3>Why a separate output works</h3>
 <p>Imagine replacing the two 2s with a 4 in the input and starting over. You’d see <code>[4, 4]</code> and merge again. The new 8 has the correct total value and the wrong history.</p>
 <p>Keep this promise at the start of every loop iteration. Everything before the cursor has been consumed exactly once, and every value in the output is final for this turn. A match consumes two inputs. A mismatch consumes one. The cursor only moves forward, and the loop never reads the output. That’s why a new tile cannot merge again.</p>
-<details><summary>Read the live merge function</summary><pre id="source"></pre><p>Notice the extra <code>i++</code> inside the match. Together with the loop increment it skips both inputs. The returned <code>merges</code> list contains only newly created values, so we can distinguish a newly made 4 from a 4 that simply slid.</p></details>
-</section>
+<details><summary>Python · Merge a single row</summary><pre class="python">def merge_line(line: list[int]):
+    values = [v for v in line if v]
+    output = []
+    points = count = 0
+    i = 0
+
+    while i &lt; len(values):
+        v = values[i]
+        if i + 1 &lt; len(values) and v == values[i + 1]:
+            output.append(2 * v)
+            points += 2 * v
+            count += 1
+            i += 2
+        else:
+            output.append(v)
+            i += 1
+
+    output.extend([0] * (len(line) - len(output)))
+    return output, points, count
+
+
+assert merge_line([2, 0, 2, 4]) == ([4, 4, 0, 0], 4, 1)</pre></details><p>Notice the <code>i += 2</code> in the match branch. Both inputs are consumed. The function returns three values so the caller can unpack the new line, base points and merge count in one step.</p></section>
 
 <section id="lesson-grid">
 <small>04 &nbsp; / &nbsp; Direction</small>
@@ -200,19 +242,62 @@ rows[0][0] = 2
 <div class="twins"><div><small>Before</small><div class="line" id="beforeGrid"></div></div><div><small id="afterLabel">After</small><div class="line" id="afterGrid"></div></div></div>
 <p id="boardReport" aria-live="polite"></p>
 </div>
-<details><summary>Read the board transformation and animation paths</summary><pre id="movement"></pre>
-<p>The browser also records where each source tile travels. A merge has two starting cells and one destination. The renderer can animate both tiles converging without making the animation responsible for the rules.</p></details>
-</section>
+<details><summary>Python · Implement Board and all four directions</summary><pre class="python">class Board:
+    def __init__(self, size=4):
+        if size &lt; 2:
+            raise ValueError("Use at least two rows")
+        self.size = size
+        self.grid = [[0] * size for _ in range(size)]
+
+    def empty_cells(self):
+        return [(r, c)
+                for r, row in enumerate(self.grid)
+                for c, v in enumerate(row) if v == 0]
+
+    def place(self, r, c, value):
+        if not (0 &lt;= r &lt; self.size and 0 &lt;= c &lt; self.size):
+            raise IndexError("Outside the board")
+        if self.grid[r][c] or value not in (2, 4):
+            raise ValueError("Invalid spawn")
+        self.grid[r][c] = value
+
+    def _positions(self, i, direction):
+        vertical = direction in (Direction.UP, Direction.DOWN)
+        cells = [(j, i) if vertical else (i, j)
+                 for j in range(self.size)]
+        if direction in (Direction.RIGHT, Direction.DOWN):
+            cells.reverse()
+        return cells
+
+    def move(self, direction: Direction) -&gt; MoveResult:
+        if not isinstance(direction, Direction):
+            raise ValueError("Unknown direction")
+        changed = False
+        points = count = 0
+        for i in range(self.size):
+            cells = self._positions(i, direction)
+            before = [self.grid[r][c] for r, c in cells]
+            after, gain, pairs = merge_line(before)
+            if before != after:
+                changed = True
+            for (r, c), value in zip(cells, after):
+                self.grid[r][c] = value
+            points += gain
+            count += pairs
+        return MoveResult(changed, points, count)</pre></details><p>The Python version uses coordinate pairs instead of flat indices. For Down in column 0, <code>_positions</code> returns <code>[(3, 0), (2, 0), (1, 0), (0, 0)]</code>. The leading underscore marks an internal helper. Pair each destination with its new value using <code>zip</code>.</p>
+<p>Try this after defining Board. We expect a score of zero even though the tile moved.</p>
+<pre>board = Board()
+board.place(0, 2, 2)
+result = board.move(Direction.LEFT)
+assert result == MoveResult(True, 0, 0)
+assert board.grid[0] == [2, 0, 0, 0]</pre></section>
 <section id="lesson-turn">
 <small>05 &nbsp; / &nbsp; Orchestration</small>
 <h2>What should Board return to Game?</h2>
 <p>Start with a boolean. It tells Game whether to spawn, but how will Game calculate points? Try returning only the sum of merged tiles. That loses the distinction between a zero-point slide and a blocked move. Even a changed flag and a sum leave one question unanswered.</p>
 <p>Compare <code>[4, 4, 0, 0]</code> and <code>[2, 2, 2, 2]</code>. Both produce 8 base points. One makes a single 8. The other makes two 4s and earns a bonus. Game needs the merge count too.</p>
-<pre>MoveResult
-  changed       true
-  base points   8
-  merge count   2</pre>
-<p>In the browser, <code>slide</code> returns the proposed cells, a changed flag, paths and the merged values. For the second row those values are <code>[4, 4]</code>. Their sum gives the base points and their length gives the count. Both designs communicate the same scoring facts.</p>
+<pre>MoveResult(changed=True, points=8, merge_count=2)</pre>
+<p>The board reports what happened. Game applies the scoring policy. If the bonus changes tomorrow, the merge algorithm and its tests stay the same.</p>
 <h3>Follow one complete turn</h3>
 <p>Choose Left in the <a class="toplink" href="#build/grid">board experiment above</a>. Start with a score of 40. What will the scoreboard say?</p>
 <ol><li><strong>Compute the move.</strong> The first row makes a 4, the second makes two 4s, and the third makes an 8. The final row stays put. Four merges earn 20 base points.</li>
@@ -223,8 +308,20 @@ rows[0][0] = 2
 <h3>Why collect the empty cells first?</h3>
 <p>Imagine only one of 16 cells is free. Guessing coordinates at random takes 16 tries on average and can run forever if the board is full. A scan finds every legal position in one pass. An empty list tells the generator to stop. Selecting one member uniformly gives each free cell the same chance.</p>
 <p>Choosing a position and choosing a value are separate decisions. If five cells are free, the chance of placing a 4 in a particular one is 1/5 × 1/10 = 1/50. A placement method can reject occupied cells, out-of-range coordinates and invalid values before changing the grid.</p>
-<details><summary>Read the turn controller, scoring and generator</summary><pre id="turn"></pre><p>The browser’s generator assumes an empty cell exists. That holds at startup and after a legal move. A full board can only change by merging, which creates space. A reusable generator called independently should still handle a full board.</p></details>
-</section>
+<details><summary>Python · Choose a tile and calculate the score</summary><pre class="python">class TileGenerator:
+    def generate(self, board):
+        free = board.empty_cells()
+        if not free:
+            return False
+        r, c = random.choice(free)
+        value = random.choices([2, 4], weights=[90, 10])[0]
+        board.place(r, c, value)
+        return True
+
+
+def score_for(result):
+    bonus = 3 * max(0, result.merge_count - 1)
+    return result.points + bonus</pre></details><p><code>random.choice</code> returns one item from the free cells. <code>random.choices</code> supports weights and returns a list even when it draws one value. The trailing <code>[0]</code> extracts that value.</p></section>
 
 <section id="lesson-end">
 <small>06 &nbsp; / &nbsp; State transitions</small>
@@ -234,22 +331,126 @@ rows[0][0] = 2
 <details><summary>Reveal the answer</summary><p>Board A is stuck. Every neighbor differs. Board B has two 2s at the beginning of its top row, so Left or Right can create a 4. An empty-cell count alone would declare both boards lost.</p></details>
 <p>For a nonempty board with a gap, there must be a boundary somewhere between a tile and an empty cell. Slide toward the gap. For a full board, the only way to free space is to merge equal neighbors. Scan each cell’s right and bottom neighbors. Every horizontal and vertical pair is visited once.</p>
 <p>Another option is to ask the movement algorithm whether any direction changes the grid. The browser takes this approach. It does more work, but keeps one authoritative definition of a legal move.</p>
-<details><summary>How the game detects a blocked board</summary><pre id="blockedCode"></pre><p>This is safe because <code>slide</code> leaves the input untouched. Calling the full turn controller to check a possible move would change the score and trigger randomness.</p></details>
-<h3>Which outcome wins a tie?</h3>
+<details><summary>Python · Check the target and scan neighboring cells</summary><pre class="python">def status_for(board, target):
+    grid = board.grid
+    n = board.size
+    if max(map(max, grid)) &gt;= target:
+        return GameStatus.WON
+
+    # An active game always has at least one tile.
+    for r, row in enumerate(grid):
+        for c, value in enumerate(row):
+            if value == 0:
+                return GameStatus.IN_PROGRESS
+            if c + 1 &lt; n and value == row[c + 1]:
+                return GameStatus.IN_PROGRESS
+            if r + 1 &lt; n and value == grid[r + 1][c]:
+                return GameStatus.IN_PROGRESS
+    return GameStatus.LOST</pre></details><p>In <code>max(map(max, grid))</code>, the inner maximum finds the largest number in each row. The outer maximum picks the largest of those values. We compare it with the target before scanning for a loss.</p><h3>Which outcome wins a tie?</h3>
 <p>Suppose the last pair makes 2048 and a new tile fills the only gap, leaving no legal moves. Check the target first. The player won. A general backend compares the maximum tile with the configured target using ≥. Here the game stops when 2048 first appears.</p>
 <p>Starting a new game clears the board, resets the score and undo state, and places two tiles in distinct positions. The browser keeps the personal best across restarts. Undo restores a previous turn and recomputes the status.</p>
-</section>
+<details><summary>Python · Connect Game, Board, scoring and undo</summary><pre class="python">class Game:
+    def __init__(self, size=4, target=2048, generator=None):
+        if target &lt;= 0:
+            raise ValueError("Target must be positive")
+        self.size = size
+        self.target = target
+        self.generator = generator if generator is not None else TileGenerator()
+        self.restart()
 
+    def restart(self):
+        self.board = Board(self.size)
+        self.score = 0
+        self.previous = None
+        for _ in range(2):
+            self.generator.generate(self.board)
+        self.status = status_for(self.board, self.target)
+
+    def move(self, direction):
+        if self.status != GameStatus.IN_PROGRESS:
+            return False
+        snapshot = [row[:] for row in self.board.grid]
+        result = self.board.move(direction)
+        if not result.changed:
+            return False
+        self.previous = (snapshot, self.score, self.status)
+        self.score += score_for(result)
+        self.generator.generate(self.board)
+        self.status = status_for(self.board, self.target)
+        return True
+
+    def undo(self):
+        if self.previous is None:
+            return False
+        self.board.grid, self.score, self.status = self.previous
+        self.previous = None
+        return True</pre></details><p>Board changes its rows in place, so we copy them before moving. Only a changed move replaces the saved snapshot. This lets an unsuccessful key press preserve the player’s last undo.</p>
+<pre>game = Game()
+game.move(Direction.LEFT)
+for row in game.board.grid:
+    print(row)
+print(game.score, game.status.name)</pre>
+</section>
 <section id="lesson-tests">
 <small>07 &nbsp; / &nbsp; Verification</small>
 <h2>How do you test a random game?</h2>
 <p>Begin where there is no randomness. Provide a line and assert the complete result. Next, provide a board and a direction, and inspect the grid before spawning. Finally, test Game with a generator you control.</p>
 <p>For example, have the generator always put a 2 in the first free cell. Set up a known grid after the two startup placements, then reset the generator’s call counter. A blocked move must leave the counter at zero. A legal slide with no merge must increment it once. Passing this substitute into Game is <strong>dependency injection</strong>.</p>
-<div class="lab"><strong>Run the movement and scoring checks</strong><p>These examples call the same functions as Play. The last two use a fixed spawn and a smaller target in a separate test turn.</p>
+<div class="lab"><strong>Run the movement and scoring checks</strong><p>These checks run against the browser game. You can run the Python tests below separately. The last two use a fixed spawn and a smaller target in a separate test turn.</p>
 <button class="primary" id="runChecks">Run 12 checks</button>
 <p id="checkCount" role="status"></p><ol id="checkResults"></ol></div>
-<details><summary>Inspect the test cases and expected results</summary><pre id="testCode"></pre></details>
-<h3>What can you prove about every move?</h3>
+<details><summary>Python · Test the engine with a fixed generator</summary><pre class="python">class FixedGenerator:
+    def __init__(self):
+        self.calls = 0
+
+    def generate(self, board):
+        self.calls += 1
+        r, c = board.empty_cells()[0]
+        board.place(r, c, 2)
+        return True
+
+
+def test_game():
+    assert merge_line([2, 0, 2, 0])[0] == [4, 0, 0, 0]
+    assert merge_line([2, 2, 4, 0])[0] == [4, 4, 0, 0]
+    assert merge_line([2] * 4) == ([4, 4, 0, 0], 8, 2)
+
+    board = Board()
+    board.grid[0] = [2, 2, 2, 0]
+    board.move(Direction.RIGHT)
+    assert board.grid[0] == [0, 0, 2, 4]
+
+    board = Board()
+    board.grid[0][0] = board.grid[2][0] = 2
+    board.move(Direction.UP)
+    assert board.grid[0][0] == 4
+    board.move(Direction.DOWN)
+    assert board.grid[3][0] == 4
+
+    board = Board(2)
+    board.grid = [[2, 4], [4, 2]]
+    assert not board.move(Direction.LEFT).changed
+    assert status_for(board, 2048) == GameStatus.LOST
+    board.grid[0] = [2, 2]
+    assert status_for(board, 2048) == GameStatus.IN_PROGRESS
+
+    board = Board()
+    board.grid = [[2, 0, 2, 4], [2, 2, 2, 2],
+                  [4, 4, 8, 0], [8, 16, 0, 0]]
+    assert score_for(board.move(Direction.LEFT)) == 29
+
+    fixed = FixedGenerator()
+    game = Game(target=4, generator=fixed)
+    fixed.calls = 0
+    game.move(Direction.UP)
+    assert fixed.calls == 0
+    game.move(Direction.LEFT)
+    assert game.status == GameStatus.WON
+    assert game.undo() and game.score == 0
+
+
+test_game()
+print("All assertions passed.")</pre></details><p>With the first two cells occupied by 2s, Up is blocked. Left wins at a target of 4. This gives us a short, repeatable test of the entire turn without playing to 2048.</p><h3>What can you prove about every move?</h3>
 <ul><li><strong>Sum.</strong> Before spawning, adding two equal values preserves their combined value. The sum of the grid must stay constant. After a valid turn it rises by exactly 2 or 4.</li>
 <li><strong>Occupancy.</strong> Every merge replaces two tiles with one. If a move starts with K occupied cells and makes M merges, it ends with K − M + 1 occupied cells after spawning.</li>
 <li><strong>Symmetry.</strong> Reverse a row, move left, then reverse the result. It must equal moving the original row right. The same relation works for columns.</li></ul>
@@ -267,21 +468,37 @@ rows[0][0] = 2
 <tr><td>Scan adjacent pairs</td><td>O(N²)</td><td>O(1)</td></tr>
 <tr><td>Keep H snapshots</td><td>O(N²) per copy</td><td>O(HN²)</td></tr></tbody></table>
 <p>An in-place Board can reuse one temporary line and keep just the running points and count, using O(N) movement workspace. The browser deliberately keeps a new grid and tile paths for animation. That also makes it safe to keep the old grid for undo.</p>
-<p>With exactly 16 cells the work is bounded. Using N tells us what will happen if someone asks for an 8 × 8 board. Doubling the side gives four times as many cells to inspect.</p>
+<p>With exactly 16 cells the work is bounded. Using N lets us predict the cost of playing on an 8 × 8 board. Doubling the side gives four times as many cells to inspect.</p>
 </section>
 
 <section id="lesson-design">
-<small>09 &nbsp; / &nbsp; Design review</small>
-<h2>What changes when the requirements change?</h2>
+<small>09 &nbsp; / &nbsp; Make it your own</small>
+<h2>What would you build next?</h2>
 <p>Organize the code around the decisions it makes. In a larger backend, keep Direction, GameStatus and MoveResult together as shared types. Give Board, TileGenerator and Game their own modules. Split tests into line rules, board movement and full turns. Keep the keyboard, trackpad and drawing code outside that core.</p>
 <details open><summary>How would you support multiple undos?</summary><p>Before each changed turn, push a snapshot of the grid, score and status onto a stack. Undo pops the newest snapshot. This is the Memento pattern. With nested mutable rows, copy each row. Copying only the outer list lets future moves rewrite history.</p><p>The live game retains a single previous grid. Since a slide builds a new array, undo can restore the old reference. To replay the same random tile after undo, also capture the random generator’s state or log each spawn.</p></details>
 <details><summary>What if two merges should double the score?</summary><p>Give a scoring function the move result. With two new 4s, the current policy awards 8 + 3 = 11. A policy that doubles base points for at least two merges awards 16. Swap the policy without changing which cells merge. That’s the Strategy pattern.</p></details>
 <details><summary>How could you reproduce a player’s bug?</summary><p>Log the starting grid, the ordered directions and each spawned position and value. Replay the log through the same turn controller with a scripted generator. A direction list alone cannot recreate the game because a different spawn changes which future moves are legal.</p></details>
 <details><summary>What would break on a 5 × 5 board?</summary><p>The merge routine already uses the line length. The browser’s board traversal, initialization and CSS still assume four rows and columns. Replace those constants with N, allocate N² cells and derive indices from N. Test a 3 × 3 board first. Its odd-length rows expose mistakes in pair handling.</p></details>
 <details><summary>How would save and resume work?</summary><p>Give a GameRepository responsibility for reading and writing a versioned record. Store size, target, score, status and the grid. Validate dimensions and tile values when loading, then verify the outcome. Restore directly without calling the two-tile startup routine. Save history separately if undo must survive a reload.</p><p>Today the browser saves the best score and trackpad preference. The current board lasts only for the open page.</p></details>
-<h3>Build it yourself</h3>
-<p>Try implementing the row function from memory. Make <code>[2, 2, 4, 0]</code> and <code>[2, 2, 2, 2]</code> pass first. Add index traversal, then return enough facts for scoring. Introduce randomness only once you can predict every cell after any direction.</p>
-<p>When you explain the design in an interview, walk through one move. Show how a line consumes inputs once, how the board reuses that rule from every edge, and how Game decides whether a turn counts. That single example gives each part of the design a reason to exist.</p>
+<h3>Play your own version in the terminal</h3>
+<p>Open the downloaded Python file. Add this loop at the bottom and run it again. Start with a 3 × 3 board and a target of 32 so you can see a whole game unfold quickly.</p>
+<pre>game = Game(size=3, target=32)
+keys = {"w": Direction.UP, "a": Direction.LEFT,
+        "s": Direction.DOWN, "d": Direction.RIGHT}
+
+while True:
+    for row in game.board.grid:
+        print(" ".join(f"{v or '.':&gt;4}" for v in row))
+    print("Score", game.score, game.status.name)
+    key = input("WASD to move, U to undo, Q to quit &gt; ").lower()
+    if key == "q":
+        break
+    if key == "u":
+        game.undo()
+    elif key in keys:
+        game.move(keys[key])</pre>
+<p>Try a small experiment. Set a breakpoint inside <code>merge_line</code> and watch the cursor as it reaches two equal values. Step forward once more. Where did the new tile go? It’s in the output, out of reach of the cursor.</p>
+<p>That’s the answer to our opening puzzle. Pressing Left on <code>[2, 0, 2, 4]</code> leaves two 4s before the next tile appears. It takes another turn to make the 8. The rule you feel as a player comes from one decision in the code — where to write a merged tile.</p>
 <a href="#build" class="toplink">↑ Back to chapters</a> &nbsp; · &nbsp; <a class="toplink" href="#play">Return to play →</a>
 </section>
 </main>
@@ -595,9 +812,6 @@ for(const id of ['left','right','again']) $(id).onclick=()=>{
   paint('example',row)
   $('advice').textContent={left:'The 128 stays anchored. Another left move can join the two 64s.',right:'Same 64 points, but the 128 moved. A new 2 could now take its corner.',again:''}[id]
 }
-$('source').textContent=merge.toString()
-$('movement').textContent=slide.toString()
-$('turn').textContent=[move,points,spawn].join('\n\n')
 const lessonRows = [[2,0,2,4],[2,2,2,0],[2,2,2,2],[0,2,4,0],[2,4,0,0]]
 const exercise = [2,0,2,4, 2,2,2,2, 4,4,8,0, 8,16,0,0]
 const lockedGrid = [2,4,2,4, 4,2,4,2, 2,4,2,4, 4,2,4,2]
@@ -677,6 +891,15 @@ function runChecks(){
   $('checkCount').textContent=passed+' of '+tests.length+' checks passed.'
 }
 function prepareLesson(){
+  $('downloadExample').onclick = () => {
+    const source = Array.from(document.querySelectorAll('#build pre.python'), el=>el.textContent).join('\n\n\n')
+    const url = URL.createObjectURL(new Blob([source+'\n'],{type:'text/plain'}))
+    const link = document.createElement('a')
+    link.download = '2048_lesson.py'
+    link.href = url
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
   paint('questionRow',lessonRows[0])
   paint('beforeGrid',exercise)
   paint('deadGrid',lockedGrid)
@@ -688,8 +911,6 @@ function prepareLesson(){
   }
   $('traceBack').onclick=()=>{traceIndex=Math.max(0,traceIndex-1);showTrace()}
   for (const b of $('tryDirs').children) b.onclick=()=>compareBoards(b.textContent)
-  $('blockedCode').textContent=stuck.toString()
-  $('testCode').textContent='const exercise = ['+exercise+']\nconst lockedGrid = ['+lockedGrid+']\nconst openGrid = ['+openGrid+']\n\n'+testTurn+'\n\n'+checks
   $('runChecks').onclick=runChecks
   showTrace()
   compareBoards('Left')
