@@ -28,6 +28,18 @@ button:disabled{opacity:.4;cursor:default}
  #note{height:auto}
 }
 @media(prefers-reduced-motion:reduce){#board *{animation:none}}
+#ending{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:none;background:#123d34;color:#faf9f4;text-align:center;padding:20px}
+#ending[open]{display:grid;place-content:center;justify-items:center}
+#ending::backdrop{background:transparent}
+#ending h2{font:900 min(14vw,24vh)/1 system-ui;letter-spacing:-.065em;margin:0;color:#e3f1ce}
+#ending p{color:inherit;font-size:clamp(16px,3vh,26px);margin:1.1em 0}
+#ending button{color:inherit;padding:14px 22px}
+#ending button:hover{background:#275747}
+#ending #againPlay{background:#e3f1ce;color:#123d34}
+@media(prefers-reduced-motion:no-preference){
+ #ending[open]{animation:sweep .46s cubic-bezier(.22,.8,.25,1) both}
+ @keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+}
 </style>
 <body class="playing"><header><a href="https://ramantrehan.com/projects/">← Projects</a><nav><a href="#play">Play</a><a href="#rules">How it works</a><a href="#strategy">Strategy</a><a href="#build">Engineering</a></nav></header>
 <main id="play">
@@ -36,6 +48,11 @@ button:disabled{opacity:.4;cursor:default}
 <div id="note" role="status">Use arrow keys or swipe to move</div>
 <div class="row"><a href="https://ramantrehan.com/projects/" aria-label="Back to Projects">← Exit</a><button id="undo">↶ Undo</button><button id="reset">New game</button><a href="#rules">Guide ↗</a></div>
 </main>
+<dialog id="ending" aria-labelledby="outcome" aria-describedby="finalScore">
+<h2 id="outcome">GAME OVER</h2>
+<p id="finalScore"></p>
+<div class="row"><button id="againPlay" autofocus>Play again</button><button id="rewind">↶ Undo</button></div>
+</dialog>
 <main id="rules" hidden><small>How it works</small><h1>One move at a time</h1>
 <p>Use the arrow keys or swipe. Every tile slides toward the edge. Equal neighbors combine once per turn. Try moving this row left.</p>
 <div id="demo" class="line"></div><button id="step">Slide left</button><p id="why" aria-live="polite"></p>
@@ -183,7 +200,22 @@ function draw(fresh,paths) {
       {duration:115,delay:i===fresh?75:duration,fill:'backwards',easing:'ease-out'})
   })
 }
+let endingTimer
+const ending = $('ending')
+function hideEnding() {
+  clearTimeout(endingTimer)
+  if (ending.open) ending.close()
+}
+function showEnding() {
+  $('outcome').textContent = grid.includes(2048) ? 'YOU WIN' : 'GAME OVER'
+  $('finalScore').textContent = 'Score '+score+'  ·  Best '+best
+  $('rewind').disabled = !previous
+  ending.showModal()
+}
+$('againPlay').onclick = () => reset()
+$('rewind').onclick = () => $('undo').onclick()
 function render(fresh,gain,paths) {
+  hideEnding()
   draw(fresh,paths)
   $('board').ariaLabel = grid.map(n=>n||'empty').join(', ')
   $('score').textContent = score
@@ -191,6 +223,7 @@ function render(fresh,gain,paths) {
   try { localStorage.best2048 = best } catch {}
   $('undo').disabled = !previous
   finished = grid.includes(2048) || stuck(grid)
+  if (finished) endingTimer = setTimeout(showEnding, 230)
   $('note').textContent = finished ? (grid.includes(2048) ? 'You reached 2048!' : 'No moves left. Undo or start again.') :
     (gain ? '+'+gain+' points' : previous || score ? '' : 'Use arrow keys or swipe to move')
 }
@@ -210,6 +243,7 @@ $('undo').onclick = () => {
   render()
 }
 onkeydown = e => {
+  if (ending.open) return
   if (e.key==="Escape" && $('play').hidden) location.hash="play"
   if ($('play').hidden || e.metaKey || e.altKey || e.ctrlKey) return
   if (directions.some(d=>'Arrow'+d===e.key)) {
@@ -260,6 +294,7 @@ function route(){
     $(a.hash.slice(1)).hidden=i!==j
     a.classList.toggle('active',i===j)
   })
+  if (i!==0) hideEnding()
   document.body.classList.toggle("playing",i===0)
   const next=links[(i+1)%links.length]
   $('next').href=next.hash
