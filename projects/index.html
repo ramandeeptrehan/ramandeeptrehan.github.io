@@ -35,6 +35,14 @@ projects:
   .subject-preview img { width:96px; height:88px; transition:transform .25s }
   .subject-preview a:is(:hover,:focus-visible) img { transform:translateY(-4px) scale(1.06) }
   .subject-preview span { background:#f8faf7; padding:0 3px }
+  .board-preview { grid-template-columns:1fr; justify-items:center; box-sizing:border-box; padding:1rem }
+  .board-preview .mini-board { display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); width:min(176px,100%); aspect-ratio:1; gap:4px; padding:6px; box-sizing:border-box; border-radius:13px; background:#184b40; box-shadow:0 6px 14px #123d341c }
+  .mini-board b { display:grid; place-items:center; border-radius:6px; font:700 15px/1 system-ui,sans-serif; letter-spacing:-.04em; color:#123d34; background:#ffffff16 }
+  .board-preview .mini-board:is(:hover,:focus-visible) { text-decoration:none }
+  @media(prefers-reduced-motion:no-preference){
+    .mini-board { transition:transform .25s }
+    .mini-board:is(:hover,:focus-visible) { transform:translateY(-3px) scale(1.03) }
+  }
   @media(max-width:690px){ .project-entry { grid-template-columns:1fr; gap:1.4rem } .subject-preview { min-height:170px } }
   @media(prefers-reduced-motion:reduce){ .subject-preview img { transition:none; transform:none!important } }
 </style>
@@ -60,7 +68,16 @@ projects:
         {% if project.github %}<a href="{{ project.github }}">GitHub ↗</a>{% endif %}
       </div>
     </div>
-    {% if project.subjects %}
+    {% if project.name == '2048' %}
+    <div class="subject-preview board-preview">
+      <a class="mini-board" href="{{ project.website }}" aria-label="Play 2048">
+        <b style="background:#e3f1ce">2</b><b></b><b></b><b></b>
+        <b style="background:#4fc2ae">16</b><b style="background:#b7e4bc">4</b><b></b><b style="background:#e3f1ce">2</b>
+        <b style="background:#ffb57a">64</b><b style="background:#ffdc88">32</b><b style="background:#83d9b6">8</b><b></b>
+        <b style="background:#512550;color:white;font-size:12px">2048</b><b style="background:#b34537;color:white">256</b><b style="background:#ef8656">128</b><b style="background:#4fc2ae">16</b>
+      </a>
+    </div>
+    {% elsif project.subjects %}
     <div class="subject-preview">
       {% for subject in project.subjects %}
       <a href="{{ project.website }}#{{ subject.key }}">
