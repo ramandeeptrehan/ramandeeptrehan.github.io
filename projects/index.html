@@ -2,13 +2,55 @@
 layout: default
 title: Projects
 permalink: /projects/
+projects:
+  - name: studymap
+    website: https://studymap.ramantrehan.com/
+    github: https://github.com/ramandeeptrehan/studymap
+    language: JavaScript
+    summary: An interactive map of computer science and math. Pick a topic, trace its prerequisites, and skip the skills you already know.
+    subjects:
+      - {name: Computer Science, key: cs}
+      - {name: Mathematics, key: math}
 ---
 
-<div class="talks-page">
-  <h2>Projects</h2>
-  <article style="margin:2rem 0;max-width:38rem">
-    <h3><a href="https://studymap.ramantrehan.com/">studymap ↗</a></h3>
-    <p>What should I learn first? Pick a topic in computer science or math, see what it builds on, and skip the skills you already know.</p>
-    <p><a href="https://studymap.ramantrehan.com/#cs">Computer Science ↗</a> &nbsp; <a href="https://studymap.ramantrehan.com/#math">Mathematics ↗</a> &nbsp; <a href="https://github.com/ramandeeptrehan/studymap">GitHub</a></p>
-  </article>
-</div>
+<style>
+  .projects-index { font: 1rem/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .projects-index h2 { font: italic bold clamp(2rem, 5vw, 2.5rem)/1.2 Georgia, serif; color: #191919; }
+  .projects-index sup { font: normal 1rem/1 monospace; color: #777; vertical-align: super; }
+  .projects-intro { margin: 1rem 0 2rem; max-width: 67ch; color: #494949; }
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 1.5rem; }
+  .project-entry { display: flex; flex-direction: column; border: 1px solid #aaa; border-radius: 6px; padding: 1.25rem; }
+  .project-entry h3 { font: 600 1.5rem/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: -.03em; margin-bottom: .5rem; }
+  .project-entry a { color: #bc261c; text-decoration: none; }
+  .project-entry h3 a { color: #171717; }
+  .project-entry a:hover, .project-entry a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+  .project-subjects { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .85rem 0 1.4rem; font-size: .87rem; }
+  .project-subjects a { color: #555; border-bottom: 1px dotted #999; }
+  .project-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin-top: auto; color: #666; font-size: .92rem; }
+  .project-meta a + a { margin-left: .45rem; }
+</style>
+
+<section class="projects-index" aria-labelledby="projects-heading">
+  <h2 id="projects-heading">Projects <sup>{{ page.projects | size }}</sup></h2>
+  <p class="projects-intro">I learn best by building things. Sometimes I end up with a tool that others can use too.</p>
+  <div class="projects-grid">
+    {% for project in page.projects %}
+    <article class="project-entry">
+      <h3><a href="{{ project.website }}">{{ project.name }}</a></h3>
+      <p>{{ project.summary }}</p>
+      {% if project.subjects %}
+      <div class="project-subjects">
+        {% for subject in project.subjects %}
+        <a href="{{ project.website }}#{{ subject.key }}">{{ subject.name }} ↗</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="project-meta">
+        <span>{{ project.language }}</span>
+        <span>{% if project.github %}<a href="{{ project.github }}">[GitHub]</a>{% endif %}
+        <a href="{{ project.website }}">[website]</a></span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
