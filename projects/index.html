@@ -36,7 +36,7 @@ projects:
   .subject-preview a:is(:hover,:focus-visible) img { transform:translateY(-4px) scale(1.06) }
   .subject-preview span { background:#f8faf7; padding:0 3px }
   .board-preview { grid-template-columns:1fr; justify-items:center; box-sizing:border-box; padding:1rem }
-  .board-preview .mini-board { display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); width:min(176px,100%); aspect-ratio:1; gap:4px; padding:6px; box-sizing:border-box; border-radius:13px; background:#184b40; box-shadow:0 6px 14px #123d341c }
+  .board-preview .mini-board { display:grid; justify-items:stretch; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); width:min(176px,100%); aspect-ratio:1; gap:4px; padding:6px; box-sizing:border-box; border-radius:13px; background:#184b40; box-shadow:0 6px 14px #123d341c }
   .mini-board b { display:grid; place-items:center; border-radius:6px; font:700 15px/1 system-ui,sans-serif; letter-spacing:-.04em; color:#123d34; background:#ffffff16 }
   .board-preview .mini-board:is(:hover,:focus-visible) { text-decoration:none }
   @media(prefers-reduced-motion:no-preference){
