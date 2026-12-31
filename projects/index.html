@@ -3,6 +3,10 @@ layout: default
 title: Projects
 permalink: /projects/
 projects:
+  - name: WordOfTheDay
+    website: /wordoftheday/
+    language: JavaScript
+    summary: Learn one word a day. Hear it pronounced, see how authors use it in classic books, and test yourself with a short quiz.
   - name: "2048"
     website: /2048/
     language: JavaScript
@@ -35,6 +39,9 @@ projects:
   .subject-preview img { width:96px; height:88px; transition:transform .25s }
   .subject-preview a:is(:hover,:focus-visible) img { transform:translateY(-4px) scale(1.06) }
   .subject-preview span { background:#f8faf7; padding:0 3px }
+  .project-entry .word-preview { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:1.4rem; min-height:210px; box-sizing:border-box; border-radius:16px; background:linear-gradient(90deg,#f8f3e7 15%,#f8f3e7ed 36%,transparent 70%),url('/wordoftheday/land.svg') right center/85% 100% no-repeat,#f8f3e7; color:#172643; font:italic 16px Georgia,serif }
+  .word-preview strong { font:normal 48px Georgia,serif; letter-spacing:-2px }
+  .word-preview small { font:600 10px Arial,sans-serif; color:#3056ae; letter-spacing:1.4px }
   .board-preview { grid-template-columns:1fr; justify-items:center; box-sizing:border-box; padding:1rem }
   .board-preview .mini-board { display:grid; justify-items:stretch; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); width:min(176px,100%); aspect-ratio:1; gap:4px; padding:6px; box-sizing:border-box; border-radius:13px; background:#184b40; box-shadow:0 6px 14px #123d341c }
   .mini-board b { display:grid; place-items:center; border-radius:6px; font:700 15px/1 system-ui,sans-serif; letter-spacing:-.04em; color:#123d34; background:#ffffff16 }
@@ -77,6 +84,10 @@ projects:
         <b style="background:#512550;color:white;font-size:12px">2048</b><b style="background:#b34537;color:white">256</b><b style="background:#ef8656">128</b><b style="background:#4fc2ae">16</b>
       </a>
     </div>
+    {% elsif project.name == 'WordOfTheDay' %}
+    <a class="word-preview" href="{{ project.website }}" aria-label="Open WordOfTheDay">
+      <small>WORD OF THE DAY</small><strong>ardent</strong>adjective
+    </a>
     {% elsif project.subjects %}
     <div class="subject-preview">
       {% for subject in project.subjects %}
