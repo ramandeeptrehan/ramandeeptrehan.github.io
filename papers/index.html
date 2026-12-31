@@ -3,14 +3,53 @@ layout: default
 title: Papers
 ---
 
-<div class="writings-archive">
+<style>
+  .paper-shelf { max-width: 720px; }
+  .paper-search { display: block; box-sizing: border-box; width: 100%; font: inherit; padding: .75rem .9rem; border: 1px solid #ddd; border-radius: 7px; background: transparent; color: inherit; }
+  .paper-search:focus { outline: 2px solid #5572a8; outline-offset: 2px; }
+  .paper-count { color: #777; font-size: .82rem; margin: .65rem 0 1.15rem; }
+  .paper-list li { gap: .8rem; padding: .95rem 0; border-bottom: 1px solid #e8e8e8; }
+  .paper-list .paper-info { flex: 1; min-width: 0; }
+  .paper-list .paper-title { font-size: 1rem; line-height: 1.55; }
+  .paper-list .paper-pdf { flex-shrink: 0; color: #5572a8; font-size: .82rem; border-bottom: none; white-space: nowrap; }
+  .paper-meta { color: #777; font-size: .78rem; margin-top: .25rem; }
+</style>
+
+<div class="writings-archive paper-shelf">
   <p>Papers I've read and found worth sharing.</p>
-  <div class="archive-group">
-    <ul class="archive-posts">
-      <li>
-        <span class="archive-date">2006</span>
-        <a href="https://static.googleusercontent.com/media/research.google.com/pt//archive/bigtable-osdi06.pdf?hl=pt" target="_blank" rel="noopener noreferrer">Bigtable: A Distributed Storage System for Structured Data</a>
-      </li>
-    </ul>
-  </div>
+  <input type="search" class="paper-search" id="paper-search" aria-label="Search papers by title or topic" placeholder="Search papers by title or topic..." autocomplete="off">
+  <p class="paper-count" id="paper-count" role="status" aria-live="polite">1 paper</p>
+  <ul class="archive-posts paper-list" id="paper-list">
+    <li data-topics="distributed systems databases storage structured data nosql google bigtable">
+      <div class="paper-info">
+        <div class="paper-title">Bigtable: A Distributed Storage System for Structured Data</div>
+        <div class="paper-meta">OSDI · 2006</div>
+      </div>
+      <a class="paper-pdf" href="https://static.googleusercontent.com/media/research.google.com/pt//archive/bigtable-osdi06.pdf?hl=pt" target="_blank" rel="noopener noreferrer" aria-label="Read Bigtable PDF (opens in a new tab)">PDF ↗</a>
+    </li>
+  </ul>
+  <p class="tag-empty" id="paper-empty" hidden>No matching papers.</p>
 </div>
+
+<script>
+(function () {
+  const search = document.getElementById('paper-search');
+  const papers = Array.from(document.querySelectorAll('#paper-list > li'));
+  const count = document.getElementById('paper-count');
+  const empty = document.getElementById('paper-empty');
+  function filterPapers() {
+    const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let visible = 0;
+    papers.forEach(function (paper) {
+      const text = (paper.textContent + ' ' + (paper.dataset.topics || '')).toLowerCase();
+      const matches = terms.every(function (term) { return text.includes(term); });
+      paper.hidden = !matches;
+      if (matches) visible++;
+    });
+    count.textContent = visible + (visible === 1 ? ' paper' : ' papers');
+    empty.hidden = visible !== 0;
+  }
+  search.addEventListener('input', filterPapers);
+  filterPapers();
+})();
+</script>
