@@ -4,24 +4,40 @@ title: Papers
 ---
 
 <style>
-  .paper-shelf { max-width: 720px; }
-  .paper-search { display: block; box-sizing: border-box; width: 100%; max-width: 300px; font: inherit; font-size: .85rem; padding: .38rem .65rem; border: 1px solid #ddd; border-radius: 7px; background: transparent; color: inherit; }
-  .paper-search:focus { outline: 2px solid #5572a8; outline-offset: 2px; }
-  .paper-count { color: #777; font-size: .82rem; margin: .65rem 0 1.15rem; }
-  .paper-list li { gap: .8rem; padding: .75rem .65rem; margin: 0 -.65rem; border-bottom: 1px solid #e8e8e8; border-radius: 6px; transition: background-color 180ms ease; }
-  .paper-list li:focus-within { background-color: #f6f8fc; }
-  @media (hover: hover) { .paper-list li:hover { background-color: #f6f8fc; } .paper-list li:hover .paper-title { color: #5572a8; } }
-  @media (prefers-reduced-motion: reduce) { .paper-list li { transition: none; } }
-  .paper-list .paper-info { flex: 1; min-width: 0; }
-  .paper-list .paper-title { font-size: 1rem; line-height: 1.55; }
-  .paper-list .paper-pdf { flex-shrink: 0; color: #5572a8; font-size: .82rem; border-bottom: none; white-space: nowrap; }
-  .paper-meta { color: #777; font-size: .78rem; margin-top: .25rem; }
+.paper-shelf { max-width: 720px; }
+.paper-header { padding-bottom: 1.5rem; border-bottom: 1px solid #e2e6ec; margin-bottom: 1.5rem; }
+.paper-header p { margin: 0 0 1.15rem; }
+.paper-search { display: block; box-sizing: border-box; width: 100%; max-width: 240px; font: inherit; font-size: .85rem; padding: .45rem .7rem; border: 1px solid #ddd; border-radius: 7px; background: transparent; color: inherit; }
+.paper-search:focus { outline: 2px solid #5572a8; outline-offset: 2px; }
+.paper-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .85rem; }
+.paper-list-heading h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.paper-count { color: #777; font-size: .82rem; margin: 0; }
+.paper-list { display: grid; gap: .75rem; }
+.paper-list li { align-items: center; gap: 1rem; padding: 1rem 1.1rem; margin: 0; border: 1px solid #e1e5ec; border-radius: 9px; box-shadow: 0 1px 3px rgba(40,55,80,.035); transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.paper-list li:focus-within { border-color: #a5b6d3; box-shadow: 0 4px 16px rgba(40,55,80,.10); background: #f9fbff; }
+@media (hover: hover) {
+.paper-list li:hover { background: #f9fbff; border-color: #a5b6d3; box-shadow: 0 6px 20px rgba(40,55,80,.12), inset 3px 0 0 #5572a8; transform: translateY(-2px); }
+.paper-list li:hover .paper-title { color: #5572a8; }
+.paper-list li:hover .paper-pdf { background: #5572a8; color: #fff; border-color: #5572a8; }
+}
+.paper-list .paper-info { flex: 1; min-width: 0; }
+.paper-list .paper-title { font-size: 1rem; line-height: 1.5; font-weight: 600; transition: color 180ms ease; }
+.paper-list .paper-pdf { flex-shrink: 0; color: #5572a8; font-size: .78rem; border: 1px solid #dce3ef; border-radius: 6px; padding: .35rem .65rem; white-space: nowrap; text-decoration: none; transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease; }
+.paper-list .paper-pdf:focus-visible { outline: 2px solid #5572a8; outline-offset: 3px; }
+.paper-meta { color: #777; font-size: .78rem; margin-top: .35rem; }
+@media (max-width: 420px) { .paper-list li { padding: .8rem; gap: .65rem; } }
+@media (prefers-reduced-motion: reduce) { .paper-list li, .paper-list .paper-title, .paper-list .paper-pdf { transition: none; } .paper-list li:hover { transform: none; } }
 </style>
 
 <div class="writings-archive paper-shelf">
-  <p>Papers I've read and found worth sharing.</p>
+  <div class="paper-header">
+    <p>Papers I've read and found worth sharing.</p>
   <input type="search" class="paper-search" id="paper-search" aria-label="Search papers by title or topic" placeholder="Search papers..." autocomplete="off">
-  <p class="paper-count" id="paper-count" role="status" aria-live="polite">1 paper</p>
+  </div>
+  <div class="paper-list-heading">
+    <h2>Research papers</h2>
+    <p class="paper-count" id="paper-count" role="status" aria-live="polite">1 paper</p>
+  </div>
   <ul class="archive-posts paper-list" id="paper-list">
     <li data-topics="distributed systems databases storage structured data nosql google bigtable">
       <div class="paper-info">
