@@ -7,7 +7,12 @@ title: Books
 .bookshelf { max-width: 900px; margin: 0 auto; }
 .bookshelf-intro { margin-bottom: 2rem; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 2rem 1.4rem; list-style: none; padding: 0; margin: 0; }
-.book-item { min-width: 0; }
+.book-item { min-width: 0; border-radius: 8px; padding: .55rem; margin: -.55rem; transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+@media (hover: hover) {
+  .book-item:hover { background-color: #f6f8fc; box-shadow: 0 3px 14px rgba(40,55,80,.10); transform: translateY(-3px); }
+  .book-item:hover h3 { color: #5572a8; }
+}
+@media (prefers-reduced-motion: reduce) { .book-item { transition: none; } .book-item:hover { transform: none; } }
 .book-cover { aspect-ratio: 2 / 3; display: flex; align-items: flex-end; justify-content: center; background: rgba(128,128,128,.06); border-radius: 5px; overflow: hidden; }
 .book-cover img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .book-item h3 { font-size: .94rem; line-height: 1.4; font-weight: 600; margin: .65rem 0 .2rem; }
