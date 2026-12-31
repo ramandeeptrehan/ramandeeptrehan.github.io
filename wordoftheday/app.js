@@ -35,6 +35,7 @@ function calendar(d) {
   document
     .querySelectorAll("#menu button")
     .forEach((b, i) => b.classList.toggle("active", i == 1));
+  window.scrollTo(0, 0);
   let dt = new Date(d * day),
     y = dt.getUTCFullYear(),
     m = dt.getUTCMonth(),
@@ -63,6 +64,7 @@ const lesson = (d) => words[d - launch],
       year: "numeric",
     });
 function show(page = "Today", d = now) {
+  window.scrollTo(0, 0);
   selected = d;
   w = lesson(d);
   icons.Calendar = icons.date;
@@ -95,9 +97,14 @@ function show(page = "Today", d = now) {
       '<h2>Today’s lesson is pending</h2><button onclick="location.reload()">Refresh</button>';
     return;
   }
-  main.innerHTML = `<div class=row><span class=label>${d == now ? "Today’s word" : "Past word"}</span><button class=date onclick="calendar(selected)"><span aria-hidden=true>${icon("date")}</span>${date(d)}</button></div>
-<section class=hero><img src="land.svg" alt="" class=art><button class=save onclick="save()"></button><h1 style="${w[0].length > 9 ? "font-size:clamp(35px,6vw,68px)" : ""}">${w[0]}</h1><div class=pron><button class=sound aria-label="Hear pronunciation" onclick="hear()">${icon("sound")}</button>${w[1]} <i>${w[2]}</i></div><div class=definition>${w[3]}</div></section>
-<div class="row tabs"><nav>${["In use", "Related words", "In literature"].map((v, i) => `<button onclick="tab(${i})">${v}</button>`).join("")}</nav><button class=primary onclick="quiz()">${icon("quiz")} Take the quiz</button></div><div class=content></div>`;
+  main.innerHTML = `<section class="hero">
+<img class="art" src="land.svg" alt="">
+<div class="inner">
+<div class="tools"><button class="date" onclick="calendar(selected)">${icon("date")}${date(d)}</button><button class="save" onclick="save()"></button></div>
+<h1 style="--letters:${w[0].length}">${w[0]}</h1>
+<div class="pron"><button class="sound" aria-label="Hear ${w[0]}" onclick="hear()">${icon("sound")}</button>${w[1]} <i>${w[2]}</i></div>
+<p class="definition">${w[3]}</p></div></section>
+<div class="row tabs"><nav aria-label="Lesson sections">${["Examples", "Related words", "Literature"].map((v, i) => `<button onclick="tab(${i})">${v}</button>`).join("")}</nav><button class="primary" onclick="quiz()">Take the quiz <span aria-hidden="true">→</span></button></div><section class="content"></section>`;
   save(false);
   tab(0);
 }
@@ -110,6 +117,7 @@ function save(toggle = true) {
     localStorage.setItem("favorites", JSON.stringify(bookmarks));
   }
   b.innerHTML = icon("Saved", on);
+  b.setAttribute("aria-pressed", on);
   b.title = on ? "Remove from saved" : "Save word";
   b.setAttribute("aria-label", b.title);
 }
@@ -128,7 +136,15 @@ function hear(word = w[0]) {
 function tab(i) {
   document
     .querySelectorAll(".tabs nav button")
-    .forEach((b, j) => b.classList.toggle("active", j == i));
+    .forEach((b, j) => b.setAttribute("aria-pressed", j == i));
+  const current = document.querySelector(".tabs nav button[aria-pressed=true]");
+  const strip = current.parentElement;
+  function align() {
+    strip.style.setProperty("--left", current.offsetLeft + "px");
+    strip.style.setProperty("--width", current.offsetWidth + "px");
+  }
+  align();
+  window.onresize = align;
   let highlight = (t) => t.replace(new RegExp(w[0], "ig"), "<mark>$&</mark>");
   document.querySelector(".content").innerHTML = [
     w
@@ -180,12 +196,14 @@ function quiz() {
     ],
     score = 0;
   function step(n) {
+    modal.scrollTop = 0;
     modal.innerHTML =
       "<div class=row><span class=label>" +
       w[0] +
       " · " +
       (n == 3 ? "Results" : n + 1 + " of 3") +
       '</span><button aria-label="Close" onclick="modal.close()">✕</button></div>';
+    modal.innerHTML += `<progress aria-label="Quiz progress" value="${n}" max="3"></progress>`;
     if (n == 3) {
       modal.innerHTML +=
         "<h2>" +
