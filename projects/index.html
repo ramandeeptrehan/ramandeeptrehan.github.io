@@ -3,6 +3,11 @@ layout: default
 title: Projects
 permalink: /projects/
 projects:
+  - name: origamiLAB
+    website: /origamilab/
+    github: https://github.com/ramandeeptrehan/origamiLAB
+    language: Python and JavaScript
+    summary: Explore the history and geometry of origami, then fold a virtual sheet of paper and solve puzzles in the lab.
   - name: WordOfTheDay
     website: /wordoftheday/
     github: https://github.com/ramandeeptrehan/WordOfTheDay
@@ -76,7 +81,11 @@ projects:
         {% if project.github %}<a href="{{ project.github }}">GitHub ↗</a>{% endif %}
       </div>
     </div>
-    {% if project.name == '2048' %}
+    {% if project.name == 'origamiLAB' %}
+    <a href="{{ project.website }}" aria-label="Open origamiLAB" style="display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#f7faff,#e6f0ff);min-height:210px">
+      <img src="/origamilab/crane.svg" alt="Blue folded paper crane" style="width:75%;height:205px">
+    </a>
+    {% elsif project.name == '2048' %}
     <div class="subject-preview board-preview">
       <a class="mini-board" href="{{ project.website }}" aria-label="Play 2048">
         <b style="background:#e3f1ce">2</b><b></b><b></b><b></b>
