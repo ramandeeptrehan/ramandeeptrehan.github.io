@@ -56,6 +56,7 @@ const puzzles = course.challenges.map((c) => [
   c.instruction,
   c.targets,
 ]);
+let previewing = false;
 const half = lessons[0][4][0];
 function state(h = historyF) {
   let layers = [[base, false]],
@@ -156,6 +157,7 @@ function guideArrow(f) {
   dot(p, 10, "white", "#fff");
 }
 function target() {
+  if (previewing) return;
   return mode === 0
     ? lessons[index][4][historyF.length]
     : mode === 2 && hint
@@ -164,7 +166,8 @@ function target() {
 }
 function draw() {
   ctx.clearRect(0, 0, width, height);
-  let { layers, creases } = state(frame ? frame.h : historyF);
+  const visible = previewing ? course.lessons[index].steps : historyF;
+  let { layers, creases } = state(frame ? frame.h : visible);
   if (frame) layers = split(layers, frame.f, frame.t);
   for (let [poly, side] of layers) {
     ctx.save();
@@ -201,7 +204,7 @@ function draw() {
     ctx.restore();
   }
   if (!frame) {
-    if (!historyF.at(-1)) creases.forEach((f) => crease(f, true));
+    if (!visible.at(-1)) creases.forEach((f) => crease(f, true));
     if (target()) guideArrow(target());
     if (drag?.f && mode !== 0) {
       crease(drag.f, false);
@@ -254,13 +257,7 @@ function add(f) {
   }
 }
 function undo() {
-  if (
-    anim ||
-    drag ||
-    !historyF.length ||
-    (!mode && index === 1 && historyF.length === 1)
-  )
-    return;
+  if (anim || drag || !historyF.length || previewing) return;
   future.push(historyF.pop());
   hint = false;
   render();
@@ -281,7 +278,7 @@ function start(m = mode, i = index) {
   index = i;
   hint = false;
   dialog.close();
-  if (!m && i === 1) historyF = [half];
+  previewing = !m;
   render();
 }
 function message(t) {
@@ -308,7 +305,8 @@ canvas.onpointerdown = (e) => {
   if (anim || drag || (!mode && !target())) return;
   let p = snap(point(e)),
     f = target();
-  if (mode === 0 && !f) return;
+  if (!mode && Math.hypot(p[0] - f[0], p[1] - f[1]) > 0.26)
+    return message("Start at the solid white dot.");
   if (mode === 2 && (historyF.at(-1) || historyF.length >= 4)) return;
   if (mode === 1 && historyF.filter(Boolean).length >= 12)
     return message("Reset to start a fresh sheet.");
@@ -344,7 +342,10 @@ canvas.onpointerup = (e) => {
   drag = null;
   frame = null;
   if (!mode) {
-    if (t > 0.68) {
+    if (
+      t > 0.68 &&
+      Math.hypot(...point(e).map((v, i) => v - target()[i + 2])) < 0.32
+    ) {
       historyF.push(target());
       future = [];
       render();
@@ -395,6 +396,28 @@ function btn(text, action, cls = "", label = "") {
     "</button>"
   );
 }
+function beginExercise() {
+  previewing = false;
+  render();
+}
+
+// Render the exact final polygons using the same geometry as the active sheet.
+function goalIcon(lesson) {
+  const { layers, creases } = state(lesson.steps);
+  const faces = layers
+    .map(
+      ([points, reverse]) =>
+        `<polygon points="${points.map((p) => p.join(",")).join(" ")}" fill="${reverse ? "#dbe8ff" : color}" stroke="#53719a" stroke-width=".025"/>`,
+    )
+    .join("");
+  const lines = creases
+    .map((f) => {
+      const { a, b, c } = geometry(f);
+      return `<line x1="${a * c - b * 2}" y1="${b * c + a * 2}" x2="${a * c + b * 2}" y2="${b * c - a * 2}" stroke="#14335b" stroke-width=".04"/>`;
+    })
+    .join("");
+  return `<svg class="targetIcon" viewBox="-1 -1 2 2" aria-hidden="true">${faces}${lines}</svg>`;
+}
 function render() {
   message("");
   $("nav").innerHTML = ["Learn", "Playground", "Challenges"]
@@ -411,8 +434,7 @@ function render() {
     )
     .join("");
   let tools = $(".tools").children;
-  tools[0].disabled =
-    !historyF.length || (!mode && index === 1 && historyF.length === 1);
+  tools[0].disabled = !historyF.length || previewing;
   tools[1].disabled = !future.length;
   let n = historyF.length,
     folded = !!historyF.at(-1),
@@ -428,57 +450,66 @@ function render() {
     sub = "";
   let primary = (t, a) => btn(t + " " + icon("arrow"), a, "primary");
   if (!mode) {
-    let plan;
-    [title, body, note, desc, plan] = lessons[index];
-    let complete = n === plan.length;
-    label = "Lesson 0" + (index + 1) + " / 0" + lessons.length;
-    list = btn(icon("list") + " Lessons", "menuList()");
-    steps =
-      "<div class=steps>" +
-      lessons
-        .map((_, i) => '<i class="' + (i <= index ? "on" : "") + '"></i>')
-        .join("") +
-      "</div>";
-    if (complete) {
+    const lesson = course.lessons[index];
+    const total = lesson.steps.length;
+    const complete = n === total;
+    const last = index === lessons.length - 1;
+    label = "Exercise " + (index + 1) + " of " + lessons.length;
+    list = btn(icon("list") + " Exercises", "menuList()");
+    title = lesson.goal;
+    if (previewing) {
+      body = lesson.preview;
+      note = "What you’ll learn";
+      desc = lesson.concept;
+      action = primary("Start exercise", "beginExercise()");
+      foot =
+        '<span class="goalTag">Goal · ' +
+        total +
+        (total === 1 ? " step" : " steps") +
+        "</span>";
+    } else if (complete) {
       localStorage.setItem("origami" + index, "done");
-      title = [
-        "Fold complete",
-        "Two equal halves",
-        "A diagonal fold",
-        "Your first model",
-      ][index];
-      body = [
-        "The two edges now meet. Open the paper in the next lesson to see where it bent.",
-        "Every point on the crease is the same distance from the left and right edges.",
-        "The two triangles match exactly. The corners on the crease stayed still.",
-        "Two triangular flaps make a roof above a rectangular wall. Try the same folds with a real sheet.",
-      ][index];
+      body = lesson.result;
+      note = "Try it on paper";
+      desc =
+        "Start with a fresh square. Recreate the shape from memory, then compare it with the one here.";
       action = primary(
-        index === 3 ? "Try a challenge" : "Next lesson",
-        index === 3 ? "start(2,0)" : "start(0," + (index + 1) + ")",
+        last ? "Try a challenge" : "Next exercise",
+        last ? "start(2,0)" : "start(0," + (index + 1) + ")",
       );
-      foot = btn(icon("reset") + " Replay lesson", "start()");
+      foot = btn(icon("reset") + " Replay exercise", "start()");
+      steps = '<div class="done">✓ All steps complete</div>';
     } else {
-      if (index === 3 && n === 1)
-        body =
-          "Now bring the <strong>top right corner</strong> to the center. Match the tip of the first flap.";
+      const step = n === 0 ? lesson : lesson.followups[n - 1];
+      body = step.instruction;
+      note = step.concept;
+      desc = step.explanation;
+      title = "Step " + (n + 1) + " of " + total;
+      steps =
+        '<div class="reference">' +
+        goalIcon(lesson) +
+        "<div><small>GOAL</small><strong>" +
+        lesson.goal +
+        '</strong></div></div><div class="steps">' +
+        lesson.steps
+          .map((_, i) => '<i class="' + (i <= n ? "on" : "") + '"></i>')
+          .join("") +
+        "</div>";
       action = primary(
-        index === 1
-          ? "Unfold paper"
-          : index === 3
-            ? "Fold corner " + (n + 1) + " of 2"
-            : "Fold paper",
+        target() ? "Fold paper" : "Unfold paper",
         "add(target())",
       );
       foot = btn(icon("play") + " Watch demo", "demo()");
+      if (n)
+        action = btn(icon("back"), "undo()", "round", "Previous step") + action;
     }
-    if (index)
+    if (index && previewing)
       action =
         btn(
           icon("back"),
           "start(0," + (index - 1) + ")",
           "round",
-          "Previous lesson",
+          "Previous exercise",
         ) + action;
   } else if (mode === 1) {
     label = "Playground";
@@ -583,14 +614,16 @@ function pop(title, html) {
 }
 function menuList() {
   pop(
-    mode ? "Challenges" : "Lessons",
+    mode ? "Challenges" : "Exercises",
     (mode ? puzzles : lessons)
       .map((l, i) =>
         btn(
           "<span>0" +
             (i + 1) +
             "</span>" +
-            l[0] +
+            (mode
+              ? l[0]
+              : goalIcon(course.lessons[i]) + course.lessons[i].goal) +
             (localStorage.getItem((mode ? "challenge" : "origami") + i)
               ? icon("check")
               : ""),
@@ -622,7 +655,7 @@ function options() {
             c +
             '" onclick="color=palette[' +
             i +
-            '];draw();options()"></button>',
+            '];render();options()"></button>',
         )
         .join("") +
       '</div><label>Fold speed <input type=range min=".5" max="2" step=".25" value="' +

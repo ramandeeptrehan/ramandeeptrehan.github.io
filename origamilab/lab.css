@@ -446,3 +446,61 @@ input {
     transition: none !important;
   }
 }
+.goalTag,
+.done {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0764c8;
+  background: #fff;
+  border-radius: 32px;
+  padding: 12px 22px;
+}
+.done {
+  display: inline-block;
+  margin: 15px 0;
+  background: #ecf8f1;
+  color: #20794e;
+}
+.reference {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+.reference small {
+  display: block;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: #667084;
+  margin-bottom: 5px;
+  font-size: 11px;
+}
+.targetIcon {
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+}
+.entry .targetIcon {
+  width: 36px;
+  height: 36px;
+  margin-left: 0;
+}
+dialog {
+  max-height: 88svh;
+  overflow: auto;
+}
+@media (max-width: 740px) {
+  .reference {
+    margin: 0;
+  }
+  .targetIcon {
+    width: 42px;
+    height: 42px;
+  }
+  .reference small {
+    margin: 0;
+  }
+  .stage {
+    height: clamp(310px, 42svh, 410px);
+  }
+}
