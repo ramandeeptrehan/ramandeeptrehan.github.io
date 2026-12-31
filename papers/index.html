@@ -5,10 +5,13 @@ title: Papers
 
 <style>
   .paper-shelf { max-width: 720px; }
-  .paper-search { display: block; box-sizing: border-box; width: 100%; font: inherit; padding: .75rem .9rem; border: 1px solid #ddd; border-radius: 7px; background: transparent; color: inherit; }
+  .paper-search { display: block; box-sizing: border-box; width: 100%; max-width: 300px; font: inherit; font-size: .85rem; padding: .38rem .65rem; border: 1px solid #ddd; border-radius: 7px; background: transparent; color: inherit; }
   .paper-search:focus { outline: 2px solid #5572a8; outline-offset: 2px; }
   .paper-count { color: #777; font-size: .82rem; margin: .65rem 0 1.15rem; }
-  .paper-list li { gap: .8rem; padding: .95rem 0; border-bottom: 1px solid #e8e8e8; }
+  .paper-list li { gap: .8rem; padding: .75rem .65rem; margin: 0 -.65rem; border-bottom: 1px solid #e8e8e8; border-radius: 6px; transition: background-color 180ms ease; }
+  .paper-list li:focus-within { background-color: #f6f8fc; }
+  @media (hover: hover) { .paper-list li:hover { background-color: #f6f8fc; } .paper-list li:hover .paper-title { color: #5572a8; } }
+  @media (prefers-reduced-motion: reduce) { .paper-list li { transition: none; } }
   .paper-list .paper-info { flex: 1; min-width: 0; }
   .paper-list .paper-title { font-size: 1rem; line-height: 1.55; }
   .paper-list .paper-pdf { flex-shrink: 0; color: #5572a8; font-size: .82rem; border-bottom: none; white-space: nowrap; }
@@ -17,7 +20,7 @@ title: Papers
 
 <div class="writings-archive paper-shelf">
   <p>Papers I've read and found worth sharing.</p>
-  <input type="search" class="paper-search" id="paper-search" aria-label="Search papers by title or topic" placeholder="Search papers by title or topic..." autocomplete="off">
+  <input type="search" class="paper-search" id="paper-search" aria-label="Search papers by title or topic" placeholder="Search papers..." autocomplete="off">
   <p class="paper-count" id="paper-count" role="status" aria-live="polite">1 paper</p>
   <ul class="archive-posts paper-list" id="paper-list">
     <li data-topics="distributed systems databases storage structured data nosql google bigtable">
