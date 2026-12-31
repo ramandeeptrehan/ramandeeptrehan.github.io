@@ -474,8 +474,10 @@ function render() {
       desc =
         "Start with a fresh square. Recreate the shape from memory, then compare it with the one here.";
       action = primary(
-        last ? "Try a challenge" : "Next exercise",
-        last ? "start(2,0)" : "start(0," + (index + 1) + ")",
+        last ? "Fold a paper boat" : "Next exercise",
+        last
+          ? "location.href='exercises.html#1/0'"
+          : "start(0," + (index + 1) + ")",
       );
       foot = btn(icon("reset") + " Replay exercise", "start()");
       steps = '<div class="done">✓ All steps complete</div>';

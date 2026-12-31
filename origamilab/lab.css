@@ -504,3 +504,15 @@ dialog {
     height: clamp(310px, 42svh, 410px);
   }
 }
+@media (max-width: 540px) {
+  header > div > div a {
+    font-size: 13px;
+  }
+  .logo {
+    font-size: 18px;
+  }
+  .logo svg {
+    width: 29px;
+    margin-right: 4px;
+  }
+}
